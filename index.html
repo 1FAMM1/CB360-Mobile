@@ -20220,9 +20220,9 @@
             <span class="material-icons">group</span>
             <div class="label">Equipa(s) DECIR</div>
           </button>
-          <button class="forms-btn" onclick="showEmDesenvolvimento()">
+          <button class="forms-btn" onclick="toggleButton(this); setTimeout(() => __go('TasksChecklist'), 300);">
             <span class="material-icons">checklist</span>
-            <div class="label">Check Lists</div>
+            <div class="label">Plano de Atividades Diárias</div>
           </button>
           <button class="forms-btn" onclick="toggleButton(this); setTimeout(() => __go('PPIs.html'), 300);">
             <span class="material-icons">map</span>
@@ -27651,9 +27651,657 @@
   </body>
   </html>
 </script>
-
-/* ----- RESERVADO PARA FOMULÁRIOS CHECK LISTS ----- */
-
+<script type="text/x-cb360" data-page="TasksChecklist"><!DOCTYPE html>
+  <html lang="pt-PT" style="background-color: #0f1117;">
+  <head>
+    <\script>
+      (function() {
+        try {
+          if (localStorage.getItem('sgo-theme') === 'dark') {
+            document.documentElement.classList.add('dark-mode');
+          }
+        } catch (e) {}
+      })();
+    <\/script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CB360 Mobile">
+    <meta name="theme-color" content="#0f1117">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/icon?family=Material+Icons" onload="this.onload=null;this.rel='stylesheet'">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+    </noscript>
+    <title>CB360 Mobile - Checklist Do Dia</title>
+    <style>
+      @view-transition {navigation: auto;}
+      /* ============================================================
+      VARIABLES
+      ============================================================ */
+      :root {--red: #c62828; --red-dark: #8b0000; --red-light: rgba(198, 40, 40, 0.10); --red-icon: #c62828; --bg: #f4f3f1; --surface: #dddddd; --surface-2: #edecea; --field: #ffffff;
+             --border: rgba(0, 0, 0, 0.07); --line: rgba(0, 0, 0, 0.13); --txt-1: #1c1b1a; --txt-2: #5c5651; --txt-3: #9a928c; --sh-sm: 0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.04);
+             --sh-md: 0 4px 12px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04); --header-h: 60px; --footer-h: 50px; --bar-h: 64px; --r-sm: 10px; --r-md: 15px; --r-lg: 20px;
+             --ease: 0.2s cubic-bezier(0.4, 0, 0.2, 1); --blue: #0282fa; --green: #2e7d32; --amber: #b26a00;}
+      ::view-transition-old(root), ::view-transition-new(root) {animation-duration: 0.5s;}
+      .header, .footer {view-transition-name: none;}
+      /* ============================================================
+      DARK MODE
+      ============================================================ */
+      .dark-mode {--bg: #141312; --surface: #1f1e1c; --surface-2: #2a2826; --field: #2a2826; --border: rgba(255, 255, 255, 0.07); --line: rgba(255, 255, 255, 0.12); --txt-1: #f0ede8; --txt-2: #a09890; --txt-3: #6d6660;
+                  --sh-sm: 0 1px 3px rgba(0,0,0,0.30); --sh-md: 0 4px 12px rgba(0,0,0,0.40); --red-light: rgba(198, 40, 40, 0.18); --red-icon: #ff6b6b; --blue: #6cb8ff; --green: #66bb6a; --amber: #ffb74d;}
+      /* ============================================================
+      RESET & BASE
+      ============================================================ */
+      html {scrollbar-width: none; background: var(--red-dark);}
+      html, body {overscroll-behavior: none;}
+      * {margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent;}
+      body {font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--txt-1); height: 100dvh; overflow: hidden; display: flex;
+            flex-direction: column; transition: background var(--ease), color var(--ease); padding-top: var(--sai-top, env(safe-area-inset-top)); padding-bottom: var(--sai-bottom, env(safe-area-inset-bottom));}
+      /* ============================================================
+      HEADER
+      ============================================================ */
+      .header {position: fixed; top: 0; left: 0; right: 0; height: var(--header-h); background: linear-gradient(to right, var(--red-dark), var(--red)); display: flex; align-items: center;
+               justify-content: center; z-index: 1000; box-shadow: 0 2px 8px rgba(0,0,0,0.20);}
+      .header-logo {position: absolute; left: 14px; height: 50px; border-radius: 6px;}
+      .header-center {display: flex; flex-direction: column; align-items: center; gap: 1px;}
+      .header-title {font-size: 19px; font-weight: 700; letter-spacing: 1.5px; color: #fff;}
+      .header-sub {font-size: 10px; font-weight: 500; letter-spacing: 1.5px; color: rgba(255,255,255,0.75); text-transform: uppercase;}
+      /* ============================================================
+      MAIN CONTENT
+      ============================================================ */
+      .main-content {flex: 1; min-height: 0; width: 100%; max-width: 700px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: calc(var(--header-h) + 12px) 14px calc(var(--footer-h) + 10px); background: var(--bg);}
+      .fields-box {flex: 1; min-height: 0; border-radius: var(--r-md); overflow: hidden; display: flex;}
+      .scroll {position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 0; scrollbar-width: none;}
+      .scroll .sec:last-child {margin-bottom: 0;}
+      .scroll::-webkit-scrollbar {display: none;}
+      /* progresso */
+      .progress-card {flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 11px 14px; box-shadow: var(--sh-sm); display: flex; align-items: center; gap: 12px;}
+      .progress-card .material-icons {color: var(--red-icon); font-size: 22px;}
+      .progress-info {flex: 1; min-width: 0;}
+      .progress-top {display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 600; color: var(--txt-2);}
+      .progress-top b {font-size: 13px; color: var(--txt-1);}
+      .progress-bar {height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; margin-top: 6px;}
+      .progress-bar span {display: block; height: 100%; width: 0; background: linear-gradient(to right, var(--red-dark), var(--red)); border-radius: 3px; transition: width .3s;}
+      .progress-bar span.full {background: linear-gradient(to right, #1b5e20, var(--green));}
+      .draft {font-size: 10.5px; color: var(--txt-3); margin-top: 5px; display: flex; align-items: center; gap: 4px;}
+      .draft .material-icons {font-size: 13px; color: var(--green);}
+      .draft.err .material-icons {color: var(--red-icon);}
+      /* secções */
+      .sec {background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--sh-sm); margin-bottom: 12px; overflow: hidden;}
+      .sec-head {display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; user-select: none;}
+      .sec-icon {width: 32px; height: 32px; border-radius: 9px; background: var(--red-light); display: flex; align-items: center; justify-content: center; flex-shrink: 0;}
+      .sec-icon .material-icons {font-size: 18px; color: var(--red-icon);}
+      .sec-title {flex: 1; font-size: 13px; font-weight: 700; color: var(--txt-1); line-height: 1.25;}
+      .sec-count {font-size: 11px; font-weight: 700; color: var(--txt-2); background: var(--surface-2); border-radius: 999px; padding: 3px 8px; flex-shrink: 0;}
+      .sec-count.done {background: rgba(46,125,50,.14); color: var(--green);}
+      .sec-chev {color: var(--txt-3); transition: transform var(--ease);}
+      .sec.closed .sec-chev {transform: rotate(-90deg);}
+      .sec.closed .sec-body {display: none;}
+      .sec-body {padding: 2px 14px 14px; display: flex; flex-wrap: wrap; gap: 12px 10px; border-top: 1px solid var(--border); padding-top: 12px;}
+      /* tarefas */
+      .tasks {width: 100%; display: flex; flex-direction: column; gap: 12px;}
+      .task {--ac: var(--blue); position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 14px 14px 14px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--field); box-shadow: var(--sh-sm); overflow: hidden; transition: all var(--ease);}
+      .task::before {content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--ac);}
+      .task.late {--ac: var(--red); background: linear-gradient(to right, var(--red-light), var(--field) 55%); border-color: rgba(198,40,40,.35);}
+      .task.done {--ac: var(--green); background: linear-gradient(to right, rgba(46,125,50,.10), var(--field) 55%); box-shadow: none; padding-top: 12px; padding-bottom: 12px;}
+      .task.busy {opacity: .55; pointer-events: none;}
+      .chk {flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--ac) 14%, transparent); color: var(--ac); transition: all var(--ease);}
+      .chk .material-icons {font-size: 22px;}
+      .task.done .chk {background: var(--green); color: #fff; border-radius: 50%; width: 34px; height: 34px;}
+      .task.done .chk .material-icons {font-size: 20px;}
+      .t-body {flex: 1; min-width: 0;}
+      .t-top {display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 5px;}
+      .t-time {display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--ac); letter-spacing: .2px;}
+      .t-time .material-icons {font-size: 15px;}
+      .t-title {font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--txt-1);}
+      .task.done .t-title {font-size: 14px; color: var(--txt-2); text-decoration: line-through; text-decoration-color: rgba(46,125,50,.55);}
+      .t-detail {position: relative; font-size: 12.5px; color: var(--txt-2); margin-top: 6px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer;}
+      .t-detail.open {display: block; -webkit-line-clamp: unset; overflow: visible;}
+      .t-more {display: inline-flex; align-items: center; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: var(--ac); cursor: pointer; background: none; border: 0; padding: 0; font-family: inherit;}
+      .t-more .material-icons {font-size: 16px; transition: transform var(--ease);}
+      .t-more.open .material-icons {transform: rotate(180deg);}
+      .t-meta {display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center;}
+      .tag {display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); color: var(--txt-2);}
+      .tag .material-icons {font-size: 12px;}
+      .tag.pr-alta {background: var(--red-light); color: var(--red-icon);}
+      .tag.pr-media {background: rgba(178,106,0,.14); color: var(--amber);}
+      .tag.late-tag {background: var(--red); color: #fff;}
+      .tag.ticket {background: rgba(2,130,250,.14); color: var(--blue);}
+      .t-by {display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; font-size: 11.5px; font-weight: 600; color: var(--green);}
+      .t-by .material-icons {font-size: 14px;}
+      .t-actions {display: flex; gap: 8px; margin-top: 14px;}
+      .tbtn {flex: 1; min-width: 0; height: 42px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--txt-2); font: inherit; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; transition: all var(--ease);}
+      .tbtn .material-icons {font-size: 18px;}
+      .tbtn:active {transform: scale(.97);}
+      .tbtn:focus-visible {outline: 2px solid var(--red); outline-offset: 2px;}
+      .tbtn.ok {flex: 1.4; background: linear-gradient(to right, #1b5e20, #2e7d32); border-color: transparent; color: #fff; box-shadow: 0 3px 8px rgba(46,125,50,.30);}
+      .tbtn.undo {flex: none; height: 32px; padding: 0 12px; font-size: 12px; border-radius: 999px;}
+      .task.done .t-actions {margin-top: 8px;}
+      .empty {width: 100%; padding: 14px 6px; text-align: center; color: var(--txt-3); font-size: 13px;}
+      .gate {width: 100%; padding: 30px 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;}
+      .gate .material-icons {font-size: 40px; color: var(--red-icon);}
+      .gate-t {font-size: 15px; font-weight: 700; color: var(--txt-1);}
+      .gate-m {font-size: 13px; color: var(--txt-2); line-height: 1.45; max-width: 320px;}
+      /* barra de ações */
+      .actions {flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--sh-sm); padding: 10px;}
+      .actions-in {display: flex; gap: 10px;}
+      .btn {height: 46px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer;}
+      .btn .material-icons {font-size: 20px;}
+      .btn-main {flex: 1; background: linear-gradient(to right, var(--red-dark), var(--red)); color: #fff; box-shadow: 0 3px 10px rgba(198,40,40,.30);}
+      .btn-ghost {flex: 0 0 auto; padding: 0 16px; background: var(--surface); color: var(--txt-2); border: 1px solid var(--line);}
+      .btn:disabled {opacity: .6;}
+      .btn.busy .material-icons {animation: spin 1s linear infinite;}
+      @keyframes spin {to {transform: rotate(360deg);}}
+      /* popup do ticket */
+      .modal {position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px;}
+      .modal[hidden] {display: none;}
+      .modal-box {width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--sh-md); padding: 16px;}
+      .modal-head {display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px;}
+      .modal-tt {flex: 1; min-width: 0;}
+      .modal-t {font-size: 15px; font-weight: 700; color: var(--txt-1);}
+      .modal-s {font-size: 12.5px; color: var(--txt-2); margin-top: 2px; line-height: 1.35; overflow-wrap: anywhere;}
+      .modal-x {flex: none; border: 0; background: transparent; color: var(--txt-3); width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer;}
+      .lbl {display: block; font-size: 11.5px; font-weight: 600; color: var(--txt-2); line-height: 1.3; margin-bottom: 6px;}
+      .in {width: 100%; min-height: 110px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--field); color: var(--txt-1); font: inherit; font-size: 15px; line-height: 1.4; padding: 9px 11px; resize: none; -webkit-appearance: none; appearance: none; transition: border-color var(--ease), box-shadow var(--ease);}
+      .in:focus {outline: none; border-color: var(--red); box-shadow: 0 0 0 3px var(--red-light);}
+      .modal-count {font-size: 10.5px; color: var(--txt-3); text-align: right; margin-top: 4px;}
+      .modal-actions {display: flex; gap: 10px; margin-top: 12px;}
+      .toast {position: fixed; left: 50%; bottom: calc(var(--footer-h) + 90px); transform: translateX(-50%) translateY(10px); opacity: 0; background: #2b2a28; color: #fff; font-size: 13px; font-weight: 500;
+              padding: 10px 16px; border-radius: 12px; box-shadow: var(--sh-md); z-index: 1300; transition: all .25s; pointer-events: none; max-width: calc(100% - 40px); text-align: center;}
+      .toast.show {opacity: 1; transform: translateX(-50%) translateY(0);}
+      @media (prefers-reduced-motion: reduce) {.task, .chk, .tbtn, .progress-bar span, .toast {transition: none;} .btn.busy .material-icons {animation: none;}}
+      /* ============================================================
+      FOOTER
+      ============================================================ */
+      .footer {position: fixed; bottom: 0; left: 0; right: 0; height: var(--footer-h); background: linear-gradient(to right, var(--red-dark), var(--red)); display: flex; align-items: center;
+               justify-content: center; box-shadow: 0 -2px 8px rgba(0,0,0,0.18); z-index: 1000;}
+      .footer-content {text-align: center;}
+      .powered-by {font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.85);}
+      .footer-year {font-size: 9px; color: rgba(255,255,255,0.45); margin-top: 1px;}
+      @media (max-width: 480px) {
+        .header-title {font-size: 16px;}
+        .main-content {padding-left: 10px; padding-right: 10px;}
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <img id="corpLogo" class="header-logo" alt="" style="display:none;" onerror="this.style.display='none';" onload="this.style.display='block';">
+      <div class="header-center">
+        <span class="header-title">CHECKLIST DO DIA</span>
+        <span class="header-sub" id="hSub">TAREFAS DA CORPORAÇÃO</span>
+      </div>
+    </header>
+    <div class="main-content">
+      <div class="progress-card">
+          <span class="material-icons">fact_check</span>
+          <div class="progress-info">
+            <div class="progress-top"><span>Concluídas</span><b id="progTxt">0 / 0</b></div>
+            <div class="progress-bar"><span id="progBar"></span></div>
+            <div class="draft" id="info"><span class="material-icons">sync</span>A carregar a checklist…</div>
+          </div>
+      </div>
+      <div class="fields-box">
+        <div class="scroll" id="scroll">
+          <div id="list"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <div class="actions-in">
+          <button type="button" class="btn btn-main" id="btnRefresh"><span class="material-icons">refresh</span><span>Atualizar lista</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="modal" id="tkModal" hidden>
+      <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="tkHeading">
+        <div class="modal-head">
+          <div class="sec-icon"><span class="material-icons">confirmation_number</span></div>
+          <div class="modal-tt">
+            <div class="modal-t" id="tkHeading">Enviar ticket</div>
+            <div class="modal-s" id="tkTask"></div>
+          </div>
+          <button type="button" class="modal-x" id="tkClose" aria-label="Fechar"><span class="material-icons">close</span></button>
+        </div>
+        <label class="lbl" for="tkText">O que se passa com esta tarefa?</label>
+        <textarea class="in" id="tkText" maxlength="1000" placeholder="Descreva o problema (mínimo 5 caracteres)"></textarea>
+        <div class="modal-count" id="tkCount">0 / 1000</div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="tkCancel">Cancelar</button>
+          <button type="button" class="btn btn-main" id="tkSend" disabled><span class="material-icons">send</span><span>Emitir ticket</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <footer class="footer">
+      <div class="footer-content">
+        <div class="powered-by">Powered by Fábio Martins · Sistemas de Informação · Grupo CB360</div>
+        <div class="footer-year">© 2023–<span id="footerYear"></span> · Sistema CB360 Mobile</div>
+      </div>
+    </footer>
+    <\script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('sw.js').catch(err => console.log('Erro no motor da App: ', err));
+        });
+      }
+    <\/script>
+    <\script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>
+    <\script>
+      /* ======================= CHECKLIST DO DIA ======================= */
+      const SB_URL = 'https://rjkbodfqsvckvnhjwmhg.supabase.co';
+      const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqa2JvZGZxc3Zja3ZuaGp3bWhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDgxNjM3NjQsImV4cCI6MjA2MzczOTc2NH0.jX5OPZkz1JSSwrahCoFzqGYw8tYkgE8isbn12uP43-0';
+      /* Se as outras páginas guardam o n.º interno do elemento logado no localStorage, escreve aqui o nome dessa chave.
+         Vazio = o elemento é identificado pelo email da sessão do Supabase. */
+      const USER_NINT_KEY = '';
+      const REFRESH_MS = 120000;   // releitura de segurança (o Realtime atualiza logo que alguém marca uma tarefa)
+      function lsGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+      const $ = id => document.getElementById(id);
+      const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+      const norm = t => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const pad = n => String(n).padStart(2, '0');
+      const rawCorp = lsGet('currentCorpOperNr') || '';
+      const corp = rawCorp.padStart(4, '0');
+      function lisbonDate() {
+        const p = new Intl.DateTimeFormat('en-GB', {timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
+        const g = t => p.find(x => x.type === t).value;
+        return g('year') + '-' + g('month') + '-' + g('day');
+      }
+      function lisbonHM(d) { return new Intl.DateTimeFormat('pt-PT', {timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(d || new Date()); }
+      let toastT;
+      function toast(msg, ms = 2800) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+      /* ----------------------------- estado ----------------------------- */
+      let sb = null, ME = null, GROUP = '', TASKS = [], STATE = 'loading', ERR = '', UPDATED = null, alarmed = false;
+      let TK_TASK = null, TK_SENDING = false;
+      const OPEN = {todo: true, done: false}, BUSY = new Set(), OPEN_DET = new Set();
+      /* ----------------------------- tarefas ----------------------------- */
+      const DONE_ST = ['done', 'concluida', 'concluido', 'completed', 'complete', 'finalizada'];
+      function mapTask(r) {
+        const pr = norm(r.priority);
+        const hm = v => v ? String(v).slice(0, 5) : '';
+        return {
+          id: r.id, title: String(r.title || ''), detail: String(r.detail || ''), cat: String(r.category || ''), pr: String(r.priority || ''),
+          prc: /alta|urgent|priorit|high/.test(pr) ? 'alta' : /media|medium|pend/.test(pr) ? 'media' : '',
+          start: hm(r.start_time), end: hm(r.end_time), done: DONE_ST.includes(norm(r.status)) || !!r.completed_at,
+          at: r.completed_at || '', by: String(r.completed_by || ''), link: r.link, ticket: false
+        };
+      }
+      /* EIP vê as tarefas com "EIP"; os restantes profissionais veem as com "Profissional" (sem valor = para todos) */
+      function canSee(t) {
+        const parts = String(t.link == null || String(t.link).trim() === '' ? 'EIP,Profissional' : t.link).split(',').map(norm);
+        return GROUP === 'EIP' ? parts.includes('eip') : parts.some(p => p.startsWith('profission'));
+      }
+      const mine = t => !!ME && norm(t.by) === norm(ME.name);
+      /* ----------------------------- desenhar ----------------------------- */
+      function card(t) {
+        const late = !t.done && t.end && t.end < lisbonHM();
+        const time = t.start && t.end ? t.start + ' – ' + t.end : t.start ? 'às ' + t.start : t.end ? 'até ' + t.end : '';
+        const hh = t.at ? lisbonHM(new Date(t.at)) : '';
+        const open = OPEN_DET.has(t.id);
+        const long = t.detail.length > 110;
+        const icon = t.done ? 'check' : late ? 'alarm' : 'schedule';
+        const acts = t.done
+          ? (mine(t) ? `<button type="button" class="tbtn undo" data-act="undo" data-id="${t.id}"><span class="material-icons">undo</span>Anular</button>` : '')
+          : `<button type="button" class="tbtn" data-act="ticket" data-id="${t.id}"><span class="material-icons">confirmation_number</span>Ticket</button>
+             <button type="button" class="tbtn ok" data-act="finish" data-id="${t.id}"><span class="material-icons">check_circle</span>Finalizar</button>`;
+        const tags = (t.cat ? `<span class="tag"><span class="material-icons">label</span>${esc(t.cat)}</span>` : '') +
+          (t.prc ? `<span class="tag pr-${t.prc}"><span class="material-icons">flag</span>${esc(t.pr)}</span>` : '') +
+          (t.ticket ? '<span class="tag ticket"><span class="material-icons">confirmation_number</span>Ticket aberto</span>' : '');
+        return `<div class="task ${t.done ? 'done' : ''} ${late ? 'late' : ''} ${BUSY.has(t.id) ? 'busy' : ''}" data-id="${t.id}">
+          <div class="chk"><span class="material-icons">${icon}</span></div>
+          <div class="t-body">
+            ${(time || late) && !t.done ? `<div class="t-top">${time ? `<span class="t-time"><span class="material-icons">schedule</span>${esc(time)}</span>` : ''}${late ? '<span class="tag late-tag">Atrasada</span>' : ''}</div>` : ''}
+            <div class="t-title">${esc(t.title)}</div>
+            ${t.detail && !t.done ? `<div class="t-detail ${open ? 'open' : ''}" data-det="${t.id}">${esc(t.detail)}</div>${long ? `<button type="button" class="t-more ${open ? 'open' : ''}" data-det="${t.id}">${open ? 'Ver menos' : 'Ver mais'}<span class="material-icons">expand_more</span></button>` : ''}` : ''}
+            ${tags && !t.done ? `<div class="t-meta">${tags}</div>` : ''}
+            ${t.done ? `<div class="t-by"><span class="material-icons">task_alt</span>Concluída${hh ? ' às ' + hh : ''}${t.by ? ' por ' + esc(t.by) : ''}${time ? ` · <span style="color:var(--txt-3);font-weight:600">${esc(time)}</span>` : ''}</div>` : ''}
+            ${acts ? `<div class="t-actions">${acts}</div>` : ''}
+          </div>
+        </div>`;
+      }
+      function sec(key, title, icon, arr) {
+        const ok = key === 'todo' ? arr.length === 0 : arr.length > 0;
+        return `<div class="sec ${OPEN[key] ? '' : 'closed'}" id="sec_${key}">
+          <div class="sec-head" data-sec="${key}">
+            <div class="sec-icon"><span class="material-icons">${icon}</span></div>
+            <div class="sec-title">${esc(title)}</div>
+            <span class="sec-count ${ok ? 'done' : ''}">${arr.length}</span>
+            <span class="material-icons sec-chev">expand_more</span>
+          </div>
+          <div class="sec-body"><div class="tasks">${arr.length ? arr.map(card).join('') : `<div class="empty">${key === 'todo' ? 'Não há tarefas por realizar. Bom trabalho!' : 'Ainda não há tarefas concluídas.'}</div>`}</div></div>
+        </div>`;
+      }
+      function gate(icon, title, msg) {
+        return `<div class="sec"><div class="gate"><span class="material-icons">${icon}</span><div class="gate-t">${esc(title)}</div><div class="gate-m">${esc(msg)}</div></div></div>`;
+      }
+      function setInfo(icon, text, err) {
+        const el = $('info');
+        el.classList.toggle('err', !!err);
+        el.innerHTML = `<span class="material-icons">${icon}</span>${esc(text)}`;
+      }
+      function render() {
+        if (STATE !== 'ok') {
+          $('progTxt').textContent = '0 / 0';
+          $('progBar').style.width = '0%';
+          $('progBar').classList.remove('full');
+          if (STATE === 'loading') { $('list').innerHTML = gate('hourglass_empty', 'A carregar', 'A obter as tarefas de hoje.'); setInfo('sync', 'A carregar a checklist…'); }
+          else if (STATE === 'noelem') { $('list').innerHTML = gate('person_off', 'Utilizador não encontrado', 'Não foi possível encontrar o seu registo de elemento nesta corporação. Contacte o administrador.'); setInfo('error_outline', 'Sem registo de elemento', true); }
+          else if (STATE === 'noaccess') { $('list').innerHTML = gate('lock', 'Sem acesso', 'A checklist do dia está disponível apenas para o regime profissional.'); setInfo('lock', 'Acesso restrito ao regime profissional', true); }
+          else { $('list').innerHTML = gate('cloud_off', 'Não foi possível carregar', ERR || 'Verifique a ligação e tente novamente.'); setInfo('error_outline', 'Erro ao carregar', true); }
+          return;
+        }
+        const todo = TASKS.filter(t => !t.done);
+        const done = TASKS.filter(t => t.done).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+        const pct = TASKS.length ? Math.round(done.length / TASKS.length * 100) : 0;
+        $('progTxt').textContent = done.length + ' / ' + TASKS.length;
+        $('progBar').style.width = pct + '%';
+        $('progBar').classList.toggle('full', pct === 100);
+        $('list').innerHTML = sec('todo', 'Por realizar', 'checklist', todo) + sec('done', 'Concluídas', 'task_alt', done);
+        setInfo('sync', 'Atualizado às ' + lisbonHM(UPDATED || new Date()) + ' · Grupo ' + GROUP);
+      }
+      /* ----------------------------- dados ----------------------------- */
+      function getCorp() {
+        return localStorage.getItem("currentCorpOperNr") || "";
+      }
+      function getNInt() {
+        return localStorage.getItem("currentCorpNint") || "";
+      }
+      function getSupabaseHeaders(options = {}) {
+        const corp = getCorp();
+        const nint = getNInt();
+        const token = localStorage.getItem("authToken") || "";
+        const headers = {
+          'apikey': SB_KEY,
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          'x-my-corpo': corp,
+          'x-my-nint': nint
+        };
+        if (options.returnRepresentation) {
+          headers['Prefer'] = 'return=representation';
+        }
+        return headers;
+      }
+      async function findMe() {
+        const corp = getCorp();
+        const nint = getNInt();
+        if (!corp || !nint) {
+          throw new Error('Não foi possível identificar a corporação ou o elemento autenticado.');
+        }
+        const url =
+          `${SB_URL}/rest/v1/reg_elems` +
+          `?select=n_int,full_name,abv_name,link_type,email` +
+          `&corp_oper_nr=eq.${encodeURIComponent(corp)}` +
+          `&n_int=eq.${encodeURIComponent(nint)}` +
+          `&limit=1`;
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: getSupabaseHeaders()
+        });
+        if (!response.ok) {
+          const error = await response.text();
+          throw new Error(`Erro ao validar elemento: ${error}`);
+        }
+        const data = await response.json();
+        return data && data.length ? data[0] : null;
+      }
+      async function restSelect(table, query) {
+        const url = `${SB_URL}/rest/v1/${table}?${query}`;
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: getSupabaseHeaders()
+        });
+        if (!response.ok) {
+          const error = await response.text();
+          throw new Error(`Erro ao consultar ${table}: ${error}`);
+        }
+        return await response.json();
+      }
+      async function findGroup(me) {
+        const n = Number(me.n_int);
+        if (!Number.isFinite(n)) return 'Profissional';
+        const rows = await restSelect(
+          'reg_employees',
+          'select=team' +
+          '&corp_oper_nr=eq.' + encodeURIComponent(corp) +
+          '&n_int=eq.' + encodeURIComponent(n) +
+          '&limit=10'
+        );
+        if (!rows || !rows.length) {
+          console.warn('[CHECKLIST] elemento sem registo em reg_employees:', me.n_int);
+        }
+        return (rows || []).some(x => /EIP/i.test(String(x.team || '')))
+          ? 'EIP'
+          : 'Profissional';
+      }
+      const COLS = 'id,title,detail,category,priority,start_time,end_time,status,completed_at,completed_by';
+      /* marca as tarefas que já têm um ticket aberto (se a coluna task_id ainda não existir, ignora) */
+      async function loadTicketFlags(list) {
+        const ids = list.map(t => t.id).filter(Number.isFinite);
+        if (!ids.length) return;
+        try {
+          const rows = await restSelect(
+            'tickets',
+            'select=task_id,status&corp_oper_nr=eq.' + encodeURIComponent(corp) + '&task_id=in.(' + ids.join(',') + ')'
+          );
+          const open = new Set((rows || []).filter(r => !/closed|fechado|resolved|resolvido|done|concluid/.test(norm(r.status))).map(r => r.task_id));
+          list.forEach(t => { t.ticket = open.has(t.id); });
+        } catch (e) {
+          console.warn('[CHECKLIST] Tickets por tarefa indisponíveis:', e.message || e);
+        }
+      }
+      async function loadTasks() {
+        if (!ME || (STATE !== 'ok' && STATE !== 'loading' && STATE !== 'error')) return;
+        const filters =
+          '&corp_oper_nr=eq.' + encodeURIComponent(corp) +
+          '&task_date=eq.' + encodeURIComponent(lisbonDate()) +
+          '&order=start_time.asc.nullsfirst,title.asc';
+        try {
+          let rows;
+          try {
+            rows = await restSelect(
+              'daily_tasks',
+              'select=' + COLS + ',link' + filters
+            );
+          } catch (e) {
+            // Se a coluna link ainda não existir, tenta sem ela.
+            if (/link/i.test(e.message || '')) {
+              console.warn('[CHECKLIST] Coluna link indisponível. A carregar sem filtro de grupo.');
+              rows = await restSelect(
+                'daily_tasks',
+                'select=' + COLS + filters
+              );
+            } else {
+              throw e;
+            }
+          }
+          const list = (rows || []).map(mapTask).filter(canSee);
+          await loadTicketFlags(list);
+          TASKS = list;
+          STATE = 'ok';
+          UPDATED = new Date();
+          render();
+        } catch (e) {
+          console.error('[CHECKLIST] Erro na leitura:', e);
+          if (STATE === 'ok') {
+            toast('Sem ligação. A mostrar os últimos dados.');
+          } else {
+            STATE = 'error';
+            ERR = 'Verifique a ligação e toque em Atualizar lista.';
+            render();
+          }
+        }
+      }
+      let soonT;
+      const loadSoon = () => { clearTimeout(soonT); soonT = setTimeout(loadTasks, 300); };
+      function subscribe() {
+        try {
+          sb.channel('checklist-' + corp)
+            .on('postgres_changes', {event: '*', schema: 'public', table: 'daily_tasks', filter: 'corp_oper_nr=eq.' + corp}, loadSoon)
+            .subscribe((status, err) => {
+              if (err) console.error('[CHECKLIST REALTIME]', err);
+              if (status === 'SUBSCRIBED') loadSoon();
+            });
+        } catch (e) { console.error('[CHECKLIST REALTIME]', e); }
+      }
+      /* ----------------------------- finalizar / anular ----------------------------- */
+      async function toggle(id) {
+        const t = TASKS.find(x => x.id === id);
+        if (!t || BUSY.has(id)) return;
+        if (t.done && !mine(t)) {
+          return toast('Só quem concluiu a tarefa a pode anular.');
+        }
+        BUSY.add(id);
+        render();
+        const patch = t.done
+          ? {status: 'pending', completed_at: null, completed_by: null}
+          : {status: 'done', completed_at: new Date().toISOString(), completed_by: ME.name};
+        try {
+          let query =
+            'id=eq.' + encodeURIComponent(id) +
+            '&corp_oper_nr=eq.' + encodeURIComponent(corp);
+          query += t.done
+            ? '&completed_at=not.is.null'
+            : '&completed_at=is.null';
+          const response = await fetch(
+            `${SB_URL}/rest/v1/daily_tasks?${query}&select=id`,
+            {
+              method: 'PATCH',
+              headers: {
+                ...getSupabaseHeaders(),
+                'Prefer': 'return=representation'
+              },
+              body: JSON.stringify(patch)
+            }
+          );
+          if (!response.ok) {
+            const error = await response.text();
+            throw new Error(error);
+          }
+          const data = await response.json();
+          if (!data || !data.length) {
+            toast('A tarefa já foi alterada por outra pessoa, ou não tem permissão.');
+          } else {
+            if (navigator.vibrate) navigator.vibrate(15);
+            toast(t.done ? 'Tarefa reposta em "Por realizar".' : 'Tarefa concluída.', 1800);
+          }
+        } catch (e) {
+          console.error('[CHECKLIST] Erro ao atualizar:', e);
+          toast('Não foi possível guardar. Verifique a ligação.');
+        } finally {
+          BUSY.delete(id);
+          await loadTasks();
+        }
+      }
+      /* ----------------------------- enviar ticket ----------------------------- */
+      function syncTicketForm() {
+        const v = $('tkText').value;
+        $('tkCount').textContent = v.length + ' / 1000';
+        $('tkSend').disabled = TK_SENDING || v.trim().length < 5;
+      }
+      function openTicket(id) {
+        const t = TASKS.find(x => x.id === id);
+        if (!t || t.done) return;
+        TK_TASK = t;
+        $('tkTask').textContent = t.title;
+        $('tkText').value = '';
+        syncTicketForm();
+        $('tkModal').hidden = false;
+        setTimeout(() => $('tkText').focus(), 80);
+      }
+      function closeTicket() {
+        if (TK_SENDING) return;
+        $('tkModal').hidden = true;
+        TK_TASK = null;
+      }
+      const postTicket = body => fetch(`${SB_URL}/rest/v1/tickets`, {
+        method: 'POST',
+        headers: {...getSupabaseHeaders(), 'Prefer': 'return=minimal'},
+        body: JSON.stringify(body)
+      });
+      async function sendTicket() {
+        const t = TK_TASK, text = $('tkText').value.trim();
+        if (!t || !ME || TK_SENDING || text.length < 5) return;
+        TK_SENDING = true; syncTicketForm();
+        const base = {corp_oper_nr: corp, title: ('Tarefa: ' + t.title).slice(0, 150), description: text, status: 'open'};
+        try {
+          let r = await postTicket(Object.assign({}, base, {task_id: t.id, created_by: ME.name}));
+          if (!r.ok) {
+            const err = await r.text();
+            if (!/task_id|created_by|column/i.test(err)) throw new Error(err);
+            // colunas novas ainda não criadas: grava na mesma, com a tarefa e o autor no texto
+            console.warn('[CHECKLIST] Colunas task_id/created_by indisponíveis. Ticket gravado só com o texto.');
+            r = await postTicket(Object.assign({}, base, {description: text + '\n\n— ' + ME.name + ' · tarefa n.º ' + t.id}));
+            if (!r.ok) throw new Error(await r.text());
+          }
+          TK_SENDING = false;
+          closeTicket();
+          toast('Ticket enviado.');
+          await loadTasks();
+        } catch (e) {
+          console.error('[CHECKLIST] Erro ao enviar ticket:', e);
+          toast('Não foi possível enviar o ticket. Tente novamente.');
+        } finally {
+          TK_SENDING = false; syncTicketForm();
+        }
+      }
+      /* ----------------------------- eventos ----------------------------- */
+      document.addEventListener('click', e => {
+        const head = e.target.closest('.sec-head');
+        if (head && head.dataset.sec) { OPEN[head.dataset.sec] = !OPEN[head.dataset.sec]; head.parentElement.classList.toggle('closed', !OPEN[head.dataset.sec]); return; }
+        const dt = e.target.closest('[data-det]');
+        if (dt) { const id = Number(dt.dataset.det); OPEN_DET.has(id) ? OPEN_DET.delete(id) : OPEN_DET.add(id); const c = dt.closest('.task'); c.querySelector('.t-detail').classList.toggle('open', OPEN_DET.has(id)); const m = c.querySelector('.t-more'); if (m) { m.classList.toggle('open', OPEN_DET.has(id)); m.firstChild.textContent = OPEN_DET.has(id) ? 'Ver menos' : 'Ver mais'; } return; }
+        const b = e.target.closest('[data-act]');
+        if (b) {
+          const id = Number(b.dataset.id);
+          if (b.dataset.act === 'ticket') openTicket(id); else toggle(id);
+        }
+      });
+      $('tkText').addEventListener('input', syncTicketForm);
+      $('tkSend').onclick = sendTicket;
+      $('tkCancel').onclick = closeTicket;
+      $('tkClose').onclick = closeTicket;
+      $('tkModal').addEventListener('click', e => { if (e.target === $('tkModal')) closeTicket(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('tkModal').hidden) closeTicket(); });
+      $('btnRefresh').onclick = async () => {
+        const b = $('btnRefresh');
+        b.classList.add('busy'); b.disabled = true;
+        try { if (!ME) await init(); else await loadTasks(); toast('Lista atualizada.', 1600); } finally { b.classList.remove('busy'); b.disabled = false; }
+      };
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) loadSoon(); });
+      /* ----------------------------- arranque ----------------------------- */
+      async function init() {
+        STATE = 'loading'; render();
+        if (!rawCorp) { STATE = 'error'; ERR = 'A corporação não está definida. Volte a iniciar sessão.'; return render(); }
+        if (!window.supabase || !window.supabase.createClient) { STATE = 'error'; ERR = 'Sem ligação para carregar a aplicação. Tente novamente com rede.'; return render(); }
+        if (!sb) sb = window.supabase.createClient(SB_URL, SB_KEY);
+        try {
+          ME = await findMe();
+          if (!ME) { STATE = 'noelem'; return render(); }
+          ME.name = String(ME.abv_name || ME.full_name || '').trim();
+          if (!/^profission/.test(norm(ME.link_type))) { STATE = 'noaccess'; ME = null; return render(); }
+          GROUP = await findGroup(ME);
+          $('hSub').textContent = 'TAREFAS · ' + GROUP.toUpperCase();
+          await loadTasks();
+          if (!alarmed) { alarmed = true; subscribe(); setInterval(loadTasks, REFRESH_MS); }
+        } catch (e) {
+          console.error('[CHECKLIST] Erro ao iniciar:', e);
+          STATE = 'error'; ERR = 'Verifique a ligação e toque em Atualizar lista.'; ME = null; render();
+        }
+      }
+      document.addEventListener('DOMContentLoaded', () => {
+        if (lsGet('sgo-theme') === 'dark') document.body.classList.add('dark-mode');
+        const logo = lsGet('cached_logo_url');
+        if (logo) $('corpLogo').src = logo;
+        $('footerYear').textContent = new Date().getFullYear();
+        init();
+      });
+    <\/script>
+  </body>
+  </html>
+</script>
 <script type="text/x-cb360" data-page="PPIs"><!DOCTYPE html>
   <html lang="pt-PT" style="background-color: #0f1117;">
   <head>
