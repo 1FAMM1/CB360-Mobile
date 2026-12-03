@@ -27958,7 +27958,7 @@
       <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
     </noscript>
-    <title>CB360 Mobile - Checklist Do Dia</title>
+    <title>CB360 Mobile - Plano de Atividades Diárias</title>
     <style>
       @view-transition {navigation: auto;}
       /* ============================================================
@@ -28118,12 +28118,12 @@
     <header class="header">
       <img id="corpLogo" class="header-logo" alt="" style="display:none;" onerror="this.style.display='none';" onload="this.style.display='block';">
       <div class="header-center">
-        <span class="header-title">CHECKLIST DO DIA</span>
+        <span class="header-title" style="font-size: clamp(13px, 3.9vw, 16px); letter-spacing: .6px; white-space: nowrap;">PLANO DE ATIVIDADES DIÁRIAS</span>
         <span class="header-sub" id="hSub">TAREFAS DA CORPORAÇÃO</span>
       </div>
     </header>
     <div class="main-content">
-      <div class="progress-card">
+      <div class="progress-card" id="progCard" style="display: none;">
           <span class="material-icons">fact_check</span>
           <div class="progress-info">
             <div class="progress-top"><span>Concluídas</span><b id="progTxt">0 / 0</b></div>
@@ -28270,6 +28270,8 @@
         el.innerHTML = `<span class="material-icons">${icon}</span>${esc(text)}`;
       }
       function render() {
+        /* "Concluídas" só faz sentido quando há tarefas */
+        $('progCard').style.display = STATE === 'ok' && TASKS.length ? '' : 'none';
         if (STATE !== 'ok') {
           $('progTxt').textContent = '0 / 0';
           $('progBar').style.width = '0%';
