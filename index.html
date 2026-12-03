@@ -714,6 +714,10 @@
             <span class="material-icons">event_available</span>
             <div>Plano de Atividades Diárias</div>
           </button>
+          <button class="mbtn" data-module="vehicles" onclick="selBtn(this); setTimeout(()=> __go('MyTickets.html'), 100)">
+            <span class="material-icons">confirmation_number</span>
+            <div>Os Meus Tickets</div>
+          </button>
           <button class="mbtn" data-module="tools" style="border-bottom: none;" onclick="selBtn(this); setTimeout(()=> __go('Tools.html'), 100)">
             <span class="material-icons">construction</span>
             <div>Ferramentas Úteis</div>
@@ -12157,6 +12161,278 @@
       load();
       /* voltar à app (ex.: chegou outro pedido): atualiza */
       document.addEventListener('visibilitychange', () => { if (!document.hidden && !busy && !confirming) load(); });
+    <\/script>
+  </body>
+  </html>
+</script>
+<script type="text/x-cb360" data-page="MyTickets"><!DOCTYPE html>
+  <html lang="pt-PT" style="background-color: #0f1117;">
+  <head>
+    <\script>
+      (function() {
+        try {
+          if (localStorage.getItem('sgo-theme') === 'dark') {
+            document.documentElement.classList.add('dark-mode');
+          }
+        } catch (e) {}
+      })();
+    <\/script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CB360 Mobile">
+    <meta name="theme-color" content="#0f1117">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/icon?family=Material+Icons" onload="this.onload=null;this.rel='stylesheet'">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+    </noscript>
+    <title>CB360 Mobile - Os Meus Tickets</title>
+    <style>
+      /* ============================================================
+      OS MEUS TICKETS (no menu, a seguir ao Plano de Atividades; também abre pela push dos comentários / "Tomei Conhecimento")
+      ============================================================ */
+      :root {--red: #c62828; --red-dark: #8b0000; --red-light: rgba(198, 40, 40, 0.10); --bg: #f4f3f1; --surface: #dddddd; --surface-2: #edecea;
+             --border: rgba(0, 0, 0, 0.07); --txt-1: #1c1b1a; --txt-2: #5c5651; --txt-3: #9a928c; --sh-sm: 0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.04);
+             --sh-md: 0 4px 12px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04); --sh-lg: 0 8px 24px rgba(0,0,0,0.10), 0 2px 8px rgba(0,0,0,0.05);
+             --header-h: 60px; --footer-h: 50px; --r-sm: 10px; --r-md: 15px; --r-lg: 20px; --ease: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+             --orange: #ef6c00; --green: #2e7d32; --violet: #5e35b1;}
+      .dark-mode {--bg: #141312; --surface: #1f1e1c; --surface-2: #2a2826; --border: rgba(255, 255, 255, 0.07); --txt-1: #f0ede8; --txt-2: #a09890; --txt-3: #5a5450;
+                  --sh-sm: 0 1px 3px rgba(0,0,0,0.30); --sh-md: 0 4px 12px rgba(0,0,0,0.40); --sh-lg: 0 8px 24px rgba(0,0,0,0.50); --red-light: rgba(198, 40, 40, 0.14);}
+      html {scrollbar-width: none; background: var(--red-dark);}
+      * {margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;}
+      body {font-family: 'Inter', -apple-system, sans-serif; background: var(--bg); color: var(--txt-1); height: 100dvh; overflow: hidden; display: flex; flex-direction: column; user-select: none;}
+      .header {position: fixed; top: 0; left: 0; right: 0; height: var(--header-h); background: linear-gradient(to right, var(--red-dark), var(--red)); display: flex; align-items: center; justify-content: center; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.20);}
+      .header-logo {position: absolute; left: 14px; height: 50px; border-radius: 6px;}
+      .header-center {display: flex; flex-direction: column; align-items: center; gap: 1px;}
+      .header-title {font-size: 19px; font-weight: 700; letter-spacing: 1.5px; color: #fff;}
+      .header-sub {font-size: 9.5px; font-weight: 500; letter-spacing: 1.5px; color: rgba(255,255,255,0.75); text-transform: uppercase;}
+      .footer {position: fixed; bottom: 0; left: 0; right: 0; height: var(--footer-h); background: linear-gradient(to right, var(--red-dark), var(--red)); display: flex; align-items: center; justify-content: center; box-shadow: 0 -2px 8px rgba(0,0,0,0.18); z-index: 100;}
+      .footer-content {text-align: center;}
+      .powered-by {font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.85);}
+      .footer-year {font-size: 9px; color: rgba(255,255,255,0.45); margin-top: 1px;}
+      .main-content {flex: 1; overflow-y: auto; overflow-x: hidden; padding: calc(var(--header-h) + 16px) 16px calc(var(--footer-h) + 18px); display: flex; flex-direction: column; gap: 12px; width: 100%;}
+      .main-content::-webkit-scrollbar {display: none;}
+      @media (min-width: 769px) {.main-content {max-width: 700px; margin: 0 auto;}}
+      /* resumo */
+      .pv-summary {display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--violet); border-radius: var(--r-md); padding: 13px 16px; box-shadow: var(--sh-sm);}
+      .pv-summary .material-icons {width: 38px; height: 38px; border-radius: 50%; background: rgba(94, 53, 177, 0.14); color: var(--violet); display: flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0;}
+      .dark-mode .pv-summary .material-icons {color: #b39ddb;}
+      .pv-summary b {display: block; font-size: 15px;}
+      .pv-summary span {font-size: 11.5px; color: var(--txt-2);}
+      .pv-title {font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--txt-3); margin: 6px 2px -4px;}
+      /* pedido */
+      .pv-card {background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--violet); border-radius: var(--r-md); box-shadow: var(--sh-md); padding: 14px; display: flex; flex-direction: column; gap: 10px;}
+      .pv-who {display: flex; align-items: center; gap: 10px;}
+      .pv-avatar {width: 40px; height: 40px; border-radius: 50%; background: var(--red-light); color: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0;}
+      .pv-name {font-size: 14px; font-weight: 700; line-height: 1.25;}
+      .pv-meta {font-size: 11.5px; color: var(--txt-2);}
+      .pv-period {display: flex; align-items: baseline; justify-content: space-between; gap: 8px; background: var(--surface-2); border-radius: var(--r-sm); padding: 9px 12px;}
+      .pv-period b {font-size: 13.5px;}
+      .pv-period span {font-size: 12px; color: var(--txt-2); white-space: nowrap;}
+      .pv-cal {display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;}
+      .pv-cal .h {text-align: center; font-size: 10px; font-weight: 700; color: var(--txt-3); padding: 2px 0;}
+      .pv-cal .d {position: relative; text-align: center; font-size: 11.5px; padding: 6px 0 8px; border-radius: 8px; background: var(--surface-2); color: var(--txt-2);}
+      .pv-cal .d.we {background: rgba(240, 200, 120, 0.40);}
+      .dark-mode .pv-cal .d.we {background: rgba(240, 200, 120, 0.14);}
+      .pv-cal .d.req {background: linear-gradient(135deg, #b39ddb, #5e35b1); color: #fff; font-weight: 700;}
+      .pv-cal .d i {position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); display: flex; gap: 2px;}
+      .pv-cal .d i em {width: 4px; height: 4px; border-radius: 50%; background: var(--orange);}
+      .pv-cal .d i em.a {background: var(--green);}
+      .pv-cal .d.req i em {background: #fff;}
+      .pv-cal .d.empty {background: transparent;}
+      .pv-legend {display: flex; flex-wrap: wrap; gap: 10px; font-size: 10.5px; color: var(--txt-2);}
+      .pv-legend span {display: inline-flex; align-items: center; gap: 5px;}
+      .pv-legend i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
+      .pv-also {font-size: 12px; color: var(--txt-2); line-height: 1.45;}
+      .pv-also b {color: var(--txt-1);}
+      .pv-actions {display: grid; grid-template-columns: 1fr 1fr; gap: 8px;}
+      .pv-btn {min-width: 0; overflow: hidden; white-space: nowrap; border: 0; border-radius: var(--r-sm); padding: 12px 8px; font-family: 'Inter', sans-serif; font-size: 13.5px; font-weight: 700; color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; box-shadow: var(--sh-sm); transition: transform var(--ease), opacity var(--ease);}
+      .pv-btn:active {transform: scale(.97);}
+      .pv-btn .material-icons {font-size: 18px;}
+      .pv-btn.ok {background: linear-gradient(135deg, #43a047, #2e7d32);}
+      .pv-btn.no {background: linear-gradient(135deg, #e53935, #b71c1c);}
+      .pv-btn.ghost {background: var(--surface-2); color: var(--txt-1);}
+      .pv-btn:disabled {opacity: .55; pointer-events: none;}
+      .pv-confirm {font-size: 12.5px; font-weight: 600; text-align: center; color: var(--txt-1);}
+      /* já tratados */
+      .pv-done {background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: var(--sh-sm);}
+      .pv-done .t {font-size: 12.5px; font-weight: 700;}
+      .pv-done .s {font-size: 11px; color: var(--txt-2); margin-top: 1px;}
+      .pv-tag {font-size: 10.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap;}
+      .pv-tag.fav {color: #2e7d32; background: rgba(46, 125, 50, 0.16);}
+      .pv-tag.des {color: #b71c1c; background: rgba(183, 28, 28, 0.16);}
+      .dark-mode .pv-tag.fav {color: #81c784;} .dark-mode .pv-tag.des {color: #e57373;}
+      .pv-empty {text-align: center; padding: 26px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); color: var(--txt-2); font-size: 13px; line-height: 1.5; box-shadow: var(--sh-sm);}
+      .pv-empty .material-icons {display: block; font-size: 38px; color: var(--green); margin-bottom: 6px;}
+      .pv-empty.lock .material-icons {color: var(--red);}
+      .pv-home {margin-top: 4px; align-self: center; min-width: 180px; padding: 11px 26px; border: 0; border-radius: var(--r-md); background: linear-gradient(135deg, var(--red), var(--red-dark)); color: #fff; font-family: 'Inter', sans-serif; font-size: 13.5px; font-weight: 600; box-shadow: var(--sh-sm); cursor: pointer;}
+      .pv-loading {text-align: center; color: var(--txt-3); font-size: 13px; padding: 30px 0;}
+      .toast {position: fixed; bottom: calc(var(--footer-h) + 30px); left: 50%; transform: translateX(-50%) translateY(10px); background: linear-gradient(to right, var(--red-dark), var(--red)); color: #fff; padding: 14px 22px; border-radius: var(--r-md); box-shadow: var(--sh-lg); font-size: 13.5px; font-weight: 600; width: 90%; max-width: 380px; text-align: center; z-index: 9999; opacity: 0; transition: opacity 0.3s ease, transform 0.3s ease; pointer-events: none;}
+      .toast.show {opacity: 1; transform: translateX(-50%) translateY(0);}
+      @media (max-width: 480px) {.header-title {font-size: 16px;} .main-content {padding-left: 14px; padding-right: 14px;}}
+
+      /* tickets */
+      .mt-summary {display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--orange); border-radius: var(--r-md); padding: 13px 16px; box-shadow: var(--sh-sm);}
+      .mt-summary .material-icons {width: 38px; height: 38px; border-radius: 50%; background: rgba(239, 108, 0, 0.14); color: var(--orange); display: flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0;}
+      .mt-summary b {display: block; font-size: 15px;}
+      .mt-summary span {font-size: 11.5px; color: var(--txt-2);}
+      .mt-card {background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--orange); border-radius: var(--r-md); box-shadow: var(--sh-md); padding: 14px; display: flex; flex-direction: column; gap: 10px;}
+      .mt-card.closed {border-left-color: var(--green); box-shadow: var(--sh-sm);}
+      .mt-top {display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;}
+      .mt-task {font-size: 14px; font-weight: 700; line-height: 1.3;}
+      .mt-when {font-size: 11px; color: var(--txt-3); margin-top: 2px;}
+      .mt-tag {font-size: 10.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap; color: var(--orange); background: rgba(239, 108, 0, 0.14);}
+      .mt-card.closed .mt-tag {color: var(--green); background: rgba(46, 125, 50, 0.16);}
+      .dark-mode .mt-tag {color: #ffb74d;} .dark-mode .mt-card.closed .mt-tag {color: #81c784;}
+      .mt-orig {font-size: 13px; color: var(--txt-1); background: var(--surface-2); border-radius: var(--r-sm); padding: 9px 11px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;}
+      .mt-chat {display: flex; flex-direction: column; gap: 7px;}
+      .mt-msg {max-width: 86%; border-radius: 14px; padding: 8px 11px; font-size: 13px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;}
+      .mt-msg small {display: block; font-size: 10px; font-weight: 600; opacity: .7; margin-bottom: 3px;}
+      .mt-msg.online {align-self: flex-start; background: var(--surface-2); color: var(--txt-1); border-bottom-left-radius: 4px;}
+      .mt-msg.mobile {align-self: flex-end; background: linear-gradient(135deg, var(--red), var(--red-dark)); color: #fff; border-bottom-right-radius: 4px;}
+      .mt-closed {font-size: 12px; color: var(--green); font-weight: 600; display: flex; align-items: center; gap: 6px;}
+      .mt-closed .material-icons {font-size: 17px;}
+      .mt-reply {display: flex; gap: 8px; align-items: flex-end;}
+      .mt-reply textarea {flex: 1; min-height: 42px; max-height: 130px; resize: none; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--txt-1); padding: 10px 12px;
+                          font-family: 'Inter', sans-serif; font-size: 13px; outline: none; user-select: text;}
+      .mt-reply textarea:focus {border-color: var(--red);}
+      .mt-send {width: 42px; height: 42px; border: 0; border-radius: 50%; background: linear-gradient(135deg, var(--red), var(--red-dark)); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;}
+      .mt-send:disabled {opacity: .45;}
+      .mt-send .material-icons {font-size: 19px;}
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <img id="corpLogo" class="header-logo" alt="" style="display:none;" onerror="this.style.display='none';" onload="this.style.display='block';">
+      <div class="header-center">
+        <span class="header-title">OS MEUS TICKETS</span>
+        <span class="header-sub">Plano de Atividades</span>
+      </div>
+    </header>
+    <div class="main-content" id="mtMain">
+      <div class="pv-loading">A carregar os tickets...</div>
+    </div>
+    <div class="toast" id="pvToast"></div>
+    <footer class="footer">
+      <div class="footer-content">
+        <div class="powered-by">Powered by Fábio Martins · Sistemas de Informação · Grupo CB360</div>
+        <div class="footer-year">© 2023–<span id="footerYear"></span> · Sistema CB360 Mobile</div>
+      </div>
+    </footer>
+    <\script>
+      const SUPABASE_URL = 'https://rjkbodfqsvckvnhjwmhg.supabase.co';
+      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqa2JvZGZxc3Zja3ZuaGp3bWhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDgxNjM3NjQsImV4cCI6MjA2MzczOTc2NH0.jX5OPZkz1JSSwrahCoFzqGYw8tYkgE8isbn12uP43-0';
+      let tickets = [], comments = {}, busy = false;
+      const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+      const CLOSED_RE = /closed|fechado|resolved|resolvido|done|concluid/;
+      const isClosed = t => !!t.closed_at || CLOSED_RE.test(String(t.status || '').toLowerCase());
+      const myNint = () => String(localStorage.getItem('currentCorpNint') || '').replace(/^0+/, '');
+      const corp = () => (localStorage.getItem('currentCorpOperNr') || '').padStart(4, '0');
+      function headers() {
+        return {'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${localStorage.getItem('authToken')}`, 'Content-Type': 'application/json'};
+      }
+      async function rest(path, options) {
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {...(options || {}), headers: {...headers(), ...((options || {}).headers || {})}});
+        const t = await r.text();
+        if (!r.ok) { let m = `HTTP ${r.status}`; try { m = JSON.parse(t).message || m; } catch (_) {} throw new Error(m); }
+        return t ? JSON.parse(t) : null;
+      }
+      function toast(msg) {
+        const t = document.getElementById('pvToast');
+        t.textContent = msg; t.classList.add('show');
+        clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3200);
+      }
+      const stamp = ts => ts ? new Intl.DateTimeFormat('pt-PT', {timeZone: 'Europe/Lisbon', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(new Date(ts)).replace(',', ' ·') : '';
+      const taskName = t => String(t.title || 'Ticket').replace(/^Tarefa:\s*/, '');
+      function card(t) {
+        const closed = isClosed(t), list = comments[t.id] || [];
+        const chat = list.map(c => `<div class="mt-msg ${c.origin === 'mobile' ? 'mobile' : 'online'}"><small>${c.origin === 'mobile' ? 'Eu' : esc(c.author_name || 'Comando')} · ${stamp(c.created_at)}</small>${esc(c.body)}</div>`).join('');
+        return `<div class="mt-card ${closed ? 'closed' : ''}" id="mt-${t.id}">
+            <div class="mt-top"><div><div class="mt-task">${esc(taskName(t))}</div><div class="mt-when">Aberto ${stamp(t.created_at)}</div></div>
+              <span class="mt-tag">${closed ? 'Fechado' : 'Em análise'}</span></div>
+            <div class="mt-orig">${esc(t.description || '')}</div>
+            ${chat ? `<div class="mt-chat">${chat}</div>` : ''}
+            ${closed
+              ? `<div class="mt-closed"><span class="material-icons">task_alt</span>Tomei conhecimento${t.closed_by ? ' · ' + esc(t.closed_by) : ''}${t.closed_at ? ' · ' + stamp(t.closed_at) : ''}</div>`
+              : `<div class="mt-reply"><textarea data-reply="${t.id}" maxlength="2000" rows="1" placeholder="${list.some(c => c.origin === 'online') ? 'Responder…' : 'Acrescentar informação…'}"></textarea>
+                   <button class="mt-send" data-send="${t.id}" disabled aria-label="Enviar"><span class="material-icons">send</span></button></div>`}
+          </div>`;
+      }
+      function render() {
+        const main = document.getElementById('mtMain');
+        const open = tickets.filter(t => !isClosed(t)), closed = tickets.filter(isClosed).slice(0, 15);
+        let html = `<div class="mt-summary"><span class="material-icons">confirmation_number</span>
+            <div><b>${open.length ? `${open.length} ticket${open.length === 1 ? '' : 's'} em análise` : 'Sem tickets em análise'}</b>
+            <span>Os tickets que abriste no Plano de Atividades e as respostas do Comando</span></div></div>`;
+        html += open.length ? open.map(card).join('')
+          : `<div class="pv-empty"><span class="material-icons">task_alt</span>Não tens tickets por tratar.</div>`;
+        if (closed.length) html += '<div class="pv-title">Fechados</div>' + closed.map(card).join('');
+        html += '<button class="pv-home" data-home="1">Voltar ao Menu</button>';
+        main.innerHTML = html;
+      }
+      async function load() {
+        const main = document.getElementById('mtMain');
+        const me = myNint();
+        try {
+          if (!me) throw new Error('sem n.º');
+          tickets = await rest(`tickets?select=*&corp_oper_nr=eq.${corp()}&created_nint=eq.${encodeURIComponent(me)}&order=created_at.desc&limit=60`) || [];
+          comments = {};
+          if (tickets.length) {
+            const list = await rest(`ticket_comments?select=*&ticket_id=in.(${tickets.map(t => t.id).join(',')})&order=created_at.asc`) || [];
+            list.forEach(c => { (comments[c.ticket_id] = comments[c.ticket_id] || []).push(c); });
+          }
+          render();
+        } catch (e) {
+          console.error('Os meus tickets:', e);
+          main.innerHTML = `<div class="pv-empty lock"><span class="material-icons">error_outline</span>Não foi possível carregar os tickets.<br>Verifique a ligação e tente outra vez.</div><button class="pv-home" data-home="1">Voltar ao Menu</button>`;
+        }
+      }
+      async function send(id) {
+        const ta = document.querySelector(`textarea[data-reply="${id}"]`), text = (ta?.value || '').trim();
+        const t = tickets.find(x => x.id === id);
+        if (!t || busy || text.length < 2) return;
+        busy = true;
+        document.querySelector(`[data-send="${id}"]`).disabled = true;
+        try {
+          const saved = await rest('ticket_comments', {method: 'POST', headers: {'Prefer': 'return=representation'}, body: JSON.stringify({ticket_id: id, corp_oper_nr: corp(), body: text})});
+          /* push a quem comentou do Online por último (o aviso no sino é a base de dados que faz) */
+          const last = [...(comments[id] || [])].reverse().find(c => c.origin === 'online' && c.author_nint);
+          if (last) {
+            const me = (Array.isArray(saved) && saved[0] && saved[0].author_name) || t.created_by || 'O elemento';
+            fetch('https://cb-360-app.vercel.app/api/sendPush', {
+              method: 'POST', headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({recipient_nint: Number(last.author_nint), tipo: 'aviso', pagina: '', sender_name: 'Tickets',
+                                    message_text: `${me} respondeu sobre "${taskName(t)}": ${text.length > 140 ? text.slice(0, 137) + '…' : text}`})
+            }).catch(e => console.warn('Push da resposta:', e));
+          }
+          toast('Enviado.');
+          await load();
+        } catch (e) {
+          toast(/row-level|permission|42501/i.test(e.message) ? 'Este ticket já foi fechado.' : 'Não foi possível enviar. Tente outra vez.');
+          await load();
+        } finally { busy = false; }
+      }
+      document.addEventListener('input', e => {
+        const ta = e.target.closest('textarea[data-reply]'); if (!ta) return;
+        ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 130) + 'px';
+        const b = document.querySelector(`[data-send="${ta.dataset.reply}"]`); if (b) b.disabled = busy || ta.value.trim().length < 2;
+      });
+      document.addEventListener('click', e => {
+        const t = e.target.closest('button'); if (!t) return;
+        if (t.dataset.home) { (window.__go || (u => location.href = u))('MainPage.html'); return; }
+        if (t.dataset.send) send(Number(t.dataset.send));
+      });
+      document.getElementById('footerYear').textContent = new Date().getFullYear();
+      try { const lg = localStorage.getItem('cached_logo_url'); if (lg) document.getElementById('corpLogo').src = lg; } catch (_) {}
+      load();
+      /* voltar à app (ex.: chegou outro comentário): atualiza, se não estiver a escrever */
+      document.addEventListener('visibilitychange', () => {
+        const typing = [...document.querySelectorAll('textarea[data-reply]')].some(x => x.value.trim());
+        if (!document.hidden && !busy && !typing) load();
+      });
     <\/script>
   </body>
   </html>
@@ -34320,7 +34596,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.69 - 2026-12-03 - Plano de Atividades: só quem tem turno D vê as tarefas (aviso por push)';
+  window.CB360_BUILD='v22.70 - 2026-12-03 - Os Meus Tickets no menu: conversa com o Controlo de Tarefas';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
