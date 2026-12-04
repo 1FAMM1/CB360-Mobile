@@ -12293,6 +12293,9 @@
       .mt-tag {font-size: 10.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap; color: var(--orange); background: rgba(239, 108, 0, 0.14);}
       .mt-card.closed .mt-tag {color: var(--green); background: rgba(46, 125, 50, 0.16);}
       .dark-mode .mt-tag {color: #ffb74d;} .dark-mode .mt-card.closed .mt-tag {color: #81c784;}
+      /* ticket recebido do Controlo de Tarefas (Online) */
+      .mt-in {display: inline-flex; align-items: center; gap: 4px; margin-bottom: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--red);}
+      .mt-in .material-icons {font-size: 14px;}
       .mt-orig {font-size: 13px; color: var(--txt-1); background: var(--surface-2); border-radius: var(--r-sm); padding: 9px 11px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;}
       .mt-chat {display: flex; flex-direction: column; gap: 7px;}
       .mt-msg {max-width: 86%; border-radius: 14px; padding: 8px 11px; font-size: 13px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;}
@@ -12353,17 +12356,19 @@
       }
       const stamp = ts => ts ? new Intl.DateTimeFormat('pt-PT', {timeZone: 'Europe/Lisbon', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(new Date(ts)).replace(',', ' ·') : '';
       const taskName = t => String(t.title || 'Ticket').replace(/^Tarefa:\s*/, '');
+      const received = t => !!t.recipient_nint && String(t.recipient_nint).replace(/^0+/, '') === myNint();
       function card(t) {
-        const closed = isClosed(t), list = comments[t.id] || [];
+        const closed = isClosed(t), list = comments[t.id] || [], inb = received(t);
         const chat = list.map(c => `<div class="mt-msg ${c.origin === 'mobile' ? 'mobile' : 'online'}"><small>${c.origin === 'mobile' ? 'Eu' : esc(c.author_name || 'Comando')} · ${stamp(c.created_at)}</small>${esc(c.body)}</div>`).join('');
         return `<div class="mt-card ${closed ? 'closed' : ''}" id="mt-${t.id}">
-            <div class="mt-top"><div><div class="mt-task">${esc(taskName(t))}</div><div class="mt-when">Aberto ${stamp(t.created_at)}</div></div>
+            <div class="mt-top"><div>${inb ? '<div class="mt-in"><span class="material-icons">call_received</span>Recebido do Controlo de Tarefas</div>' : ''}<div class="mt-task">${esc(taskName(t))}</div>
+              <div class="mt-when">${inb ? `Enviado por ${esc(t.created_by || 'Comando')} · ${stamp(t.created_at)}` : `Aberto ${stamp(t.created_at)}`}</div></div>
               <span class="mt-tag">${closed ? 'Fechado' : 'Em análise'}</span></div>
             <div class="mt-orig">${esc(t.description || '')}</div>
             ${chat ? `<div class="mt-chat">${chat}</div>` : ''}
             ${closed
               ? `<div class="mt-closed"><span class="material-icons">task_alt</span>Tomei conhecimento${t.closed_by ? ' · ' + esc(t.closed_by) : ''}${t.closed_at ? ' · ' + stamp(t.closed_at) : ''}</div>`
-              : `<div class="mt-reply"><textarea data-reply="${t.id}" maxlength="2000" rows="1" placeholder="${list.some(c => c.origin === 'online') ? 'Responder…' : 'Acrescentar informação…'}"></textarea>
+              : `<div class="mt-reply"><textarea data-reply="${t.id}" maxlength="2000" rows="1" placeholder="${inb || list.some(c => c.origin === 'online') ? 'Responder…' : 'Acrescentar informação…'}"></textarea>
                    <button class="mt-send" data-send="${t.id}" disabled aria-label="Enviar"><span class="material-icons">send</span></button></div>`}
           </div>`;
       }
@@ -12372,7 +12377,7 @@
         const open = tickets.filter(t => !isClosed(t)), closed = tickets.filter(isClosed).slice(0, 15);
         let html = `<div class="mt-summary"><span class="material-icons">confirmation_number</span>
             <div><b>${open.length ? `${open.length} ticket${open.length === 1 ? '' : 's'} em análise` : 'Sem tickets em análise'}</b>
-            <span>Os tickets que abriste no Plano de Atividades e as respostas do Comando</span></div></div>`;
+            <span>Os tickets que abriste no Plano de Atividades, os que recebeste do Controlo de Tarefas e as respostas do Comando</span></div></div>`;
         html += open.length ? open.map(card).join('')
           : `<div class="pv-empty"><span class="material-icons">task_alt</span>Não tens tickets por tratar.</div>`;
         if (closed.length) html += '<div class="pv-title">Fechados</div>' + closed.map(card).join('');
@@ -12384,7 +12389,7 @@
         const me = myNint();
         try {
           if (!me) throw new Error('sem n.º');
-          tickets = await rest(`tickets?select=*&corp_oper_nr=eq.${corp()}&created_nint=eq.${encodeURIComponent(me)}&order=created_at.desc&limit=60`) || [];
+          tickets = await rest(`tickets?select=*&corp_oper_nr=eq.${corp()}&or=(created_nint.eq.${encodeURIComponent(me)},recipient_nint.eq.${encodeURIComponent(me)})&order=created_at.desc&limit=60`) || [];
           comments = {};
           if (tickets.length) {
             const list = await rest(`ticket_comments?select=*&ticket_id=in.(${tickets.map(t => t.id).join(',')})&order=created_at.asc`) || [];
@@ -12404,10 +12409,12 @@
         document.querySelector(`[data-send="${id}"]`).disabled = true;
         try {
           const saved = await rest('ticket_comments', {method: 'POST', headers: {'Prefer': 'return=representation'}, body: JSON.stringify({ticket_id: id, corp_oper_nr: corp(), body: text})});
-          /* push a quem comentou do Online por último (o aviso no sino é a base de dados que faz) */
-          const last = [...(comments[id] || [])].reverse().find(c => c.origin === 'online' && c.author_nint);
+          /* push a quem comentou do Online por último; num ticket recebido sem comentários, a quem o enviou
+             (o aviso no sino é a base de dados que faz) */
+          const lastOnline = [...(comments[id] || [])].reverse().find(c => c.origin === 'online' && c.author_nint);
+          const last = lastOnline || (received(t) && t.created_nint ? {author_nint: t.created_nint} : null);
           if (last) {
-            const me = (Array.isArray(saved) && saved[0] && saved[0].author_name) || t.created_by || 'O elemento';
+            const me = (Array.isArray(saved) && saved[0] && saved[0].author_name) || (received(t) ? t.recipient_name : t.created_by) || 'O elemento';
             fetch('https://cb-360-app.vercel.app/api/sendPush', {
               method: 'POST', headers: {'Content-Type': 'application/json'},
               body: JSON.stringify({recipient_nint: Number(last.author_nint), tipo: 'aviso', pagina: '', sender_name: 'Tickets',
@@ -34621,7 +34628,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.73 - 2026-12-03 - Cores dos níveis EPE como no BTO (EPN branco, I a IV em cinzentos até preto)';
+  window.CB360_BUILD='v22.74 - 2026-12-04 - Os meus tickets: tickets recebidos do Controlo de Tarefas (Online)';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
