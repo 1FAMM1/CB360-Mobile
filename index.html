@@ -30062,6 +30062,18 @@
       ============================================================ */
       .message {max-width: 75%; padding: 10px; border-radius: 7.5px; margin-bottom: 4px; position: relative; font-size: 14.5px; line-height: 1.5; box-shadow: 0 1px .5px rgba(0, 0, 0, .13); word-wrap: break-word;}
       .msg-text-content {white-space: pre-wrap;}
+      /* saída INEM enviada pela Central (WSMS do CB360 Online) */
+      .inem-card {white-space: normal; min-width: 220px;}
+      .inem-h {font-weight: 800; font-size: 14.5px; color: #b71c1c; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;}
+      .inem-test {font-size: 10.5px; font-weight: 800; letter-spacing: .4px; padding: 1px 7px; border-radius: 6px; background: #fdecea; color: #b71c1c;}
+      .inem-row {display: flex; gap: 8px; font-size: 13.5px; line-height: 1.45;}
+      .inem-row b {flex: 0 0 92px; color: var(--txt-3); font-weight: 700; font-size: 12px; padding-top: 1px;}
+      .inem-row span {flex: 1; min-width: 0; word-break: break-word;}
+      .inem-pr {font-weight: 800;}
+      .inem-gps {color: #1565c0; text-decoration: underline; font-weight: 600;}
+      .dark-mode .inem-h {color: #ff8a80;} .dark-mode .inem-gps {color: #90caf9;}
+      .contact-avatar.central {background: linear-gradient(135deg, #c62828, #8e0000); color: #fff;}
+      .contact-avatar.central .material-icons {font-size: 22px;}
       .message.self {align-self: flex-end; background: var(--bubble-self); color: var(--bubble-self-txt); margin-right: 10px; border-top-right-radius: 0;}
       .message.other {align-self: flex-start; background: var(--bubble-other); color: var(--bubble-other-txt); margin-left: 10px; border-top-left-radius: 0;}
       .message.self::after, .message.other::after {content: ""; position: absolute; top: 0; width: 0; height: 0; border-bottom: 10px solid transparent;}
@@ -31682,7 +31694,9 @@
           });
         if (error) return console.error(error);
         const users = (rawUsers || []).filter(u => u.type_quad !== null && u.type_quad !== undefined && String(u.type_quad).trim() !== '');
-        window.allUsers = users;
+        /* "Central" (9999): sem quadro, mas é um contacto fixo (saídas INEM e mensagens da Central) */
+        const central = (rawUsers || []).find(u => String(u.n_int).replace(/^0+/, '') === '9999') || null;
+        window.allUsers = central ? users.concat([central]) : users;
         totalTeam = users.length + 1;
         const listEl = document.getElementById("contact-list");
         listEl.innerHTML = '';
@@ -31718,6 +31732,24 @@
             <div class="contact-status" id="status-geral"></div>
           </div>`;
         listEl.appendChild(geral);
+        if (central && String(central.n_int) !== currentUserNint) {
+          const cdiv = document.createElement("div");
+          cdiv.className = "contact";
+          cdiv.setAttribute('data-nint', String(central.n_int));
+          cdiv.onclick = () => openChat(central.n_int, 'Central');
+          const draftCentral = localStorage.getItem(`draft_${central.n_int}`);
+          cdiv.innerHTML = `
+            <div class="contact-avatar central"><span class="material-icons">support_agent</span></div>
+            <div class="contact-info">
+              <div class="name">Central</div>
+              ${draftCentral ? `<div class="draft-preview">Rascunho: ${escapeHTML(draftCentral)}</div>` : '<div class="nint">Central de Comunicações</div>'}
+            </div>
+            <div class="contact-right">
+              <div class="unread-slot"></div>
+              <div class="contact-status" id="status-${String(central.n_int)}"></div>
+            </div>`;
+          listEl.appendChild(cdiv);
+        }
         users.forEach(user => {
           if (String(user.n_int) === currentUserNint) return;
           const contactId = String(user.n_int);
@@ -32178,6 +32210,10 @@
                                  ${(msg.message && !msg.message.startsWith("Ficheiro:")) ? `<div class="img-caption">${escapeHTML(msg.message)}</div>` : ""}`;
               break;
             }
+            case "inem": {
+              finalContentHTML = inemCardHTML(msg);
+              break;
+            }
             default:
               finalContentHTML = escapeHTML(msg.message || "");
               break;
@@ -32524,6 +32560,19 @@
         if (fill) fill.style.width = "0%";
       }
       /* ============================ OPEN CHAT ============================ */
+      /* saída INEM (Central): campos arrumados, prioridade a cor e GPS como ligação; sem dados -> texto simples */
+      function inemCardHTML(msg) {
+        const p = msg && msg.payload && typeof msg.payload === 'object' ? msg.payload : null;
+        if (!p) return escapeHTML(msg.message || "");
+        const PR = {P0: ['#000', '⚫'], P1: ['#c62828', '🔴'], P2: ['#ef6c00', '🟠🟡'], P3: ['#f9a825', '🟡🟢🔵'], P4: ['#2e7d32', '🟢🔵'], P5: ['#757575', '⚪']};
+        const row = (label, value) => value ? `<div class="inem-row"><b>${label}</b><span>${value}</span></div>` : '';
+        const pr = PR[p.prioridade] ? `<span class="inem-pr" style="color:${PR[p.prioridade][0]}">PRIORIDADE ${escapeHTML(String(p.prioridade).slice(1))}</span> ${PR[p.prioridade][1]}` : '';
+        const gps = /^https:\/\//.test(String(p.gps || '')) ? `<a class="inem-gps" href="${escapeHTML(p.gps)}" target="_blank" rel="noopener">Abrir no mapa</a>` : '';
+        return `<div class="inem-card"><div class="inem-h">🚨 ${p.tipo === 'INEM-Reserva' ? 'SERVIÇO INEM-RESERVA' : 'SERVIÇO INEM'}${p.teste ? '<span class="inem-test">TESTE</span>' : ''}</div>` +
+               row('Nr. CODU', escapeHTML(p.codu || '')) + row('Hora Alerta', escapeHTML(p.hora || '')) + row('Local', escapeHTML(p.local || '')) +
+               row('Ponto Ref.', escapeHTML(p.ref || '')) + row('Vítima', escapeHTML(p.vitima || '')) + row('Situação', escapeHTML(p.situacao || '')) +
+               row('Triagem', pr) + row('Observações', escapeHTML(p.obs || '')) + row('GPS', gps) + `</div>`;
+      }
       async function openChat(n_int, name) {
         const messagesEl = document.getElementById("messages");
         const contactListEl = document.getElementById("contact-list");
@@ -34628,7 +34677,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.74 - 2026-12-04 - Os meus tickets: tickets recebidos do Controlo de Tarefas (Online)';
+  window.CB360_BUILD='v22.75 - 2026-12-05 - Chat: contacto fixo Central e saídas INEM enviadas pelo WSMS';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
