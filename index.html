@@ -30063,7 +30063,15 @@
       .message {max-width: 75%; padding: 10px; border-radius: 7.5px; margin-bottom: 4px; position: relative; font-size: 14.5px; line-height: 1.5; box-shadow: 0 1px .5px rgba(0, 0, 0, .13); word-wrap: break-word;}
       .msg-text-content {white-space: pre-wrap;}
       /* saída INEM enviada pela Central (WSMS do CB360 Online) */
-      .inem-card {white-space: normal; min-width: 220px;}
+      .inem-card {white-space: normal; min-width: 220px; position: relative; overflow: hidden;}
+      /* proteção das saídas INEM: marca de água com quem está a ver, aviso, e desfocado fora da app */
+      .inem-card > :not(.inem-wm) {position: relative; z-index: 1;}
+      .inem-wm {position: absolute; inset: -45%; z-index: 0; pointer-events: none; user-select: none; display: flex; flex-wrap: wrap; align-content: space-around; justify-content: space-around;
+                gap: 22px 28px; transform: rotate(-28deg); opacity: .10; font-size: 11px; font-weight: 700; white-space: nowrap; color: currentColor;}
+      .inem-conf {margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(127,127,127,.25); font-size: 11px; font-weight: 700; color: #b71c1c; display: flex; align-items: center; gap: 5px;}
+      .dark-mode .inem-conf {color: #ff8a80;}
+      .inem-conf .material-icons {font-size: 14px;}
+      body.cb-privacy .inem-card {filter: blur(10px);}
       .inem-h {font-weight: 800; font-size: 14.5px; color: #b71c1c; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;}
       .inem-test {font-size: 10.5px; font-weight: 800; letter-spacing: .4px; padding: 1px 7px; border-radius: 6px; background: #fdecea; color: #b71c1c;}
       .inem-row {display: flex; gap: 8px; font-size: 13.5px; line-height: 1.45;}
@@ -32577,10 +32585,20 @@
         const row = (label, value) => value ? `<div class="inem-row"><b>${label}</b><span>${value}</span></div>` : '';
         const pr = PR[p.prioridade] ? `<span class="inem-pr" style="color:${PR[p.prioridade][0]}">PRIORIDADE ${escapeHTML(String(p.prioridade).slice(1))}</span> ${PR[p.prioridade][1]}` : '';
         const gps = /^https:\/\//.test(String(p.gps || '')) ? `<a class="inem-gps" href="${escapeHTML(p.gps)}" target="_blank" rel="noopener">Abrir no mapa</a>` : '';
-        return `<div class="inem-card"><div class="inem-h">🚨 ${p.tipo === 'INEM-Reserva' ? 'SERVIÇO INEM-RESERVA' : 'SERVIÇO INEM'}${p.teste ? '<span class="inem-test">TESTE</span>' : ''}</div>` +
+        /* marca de água: nº · nome de quem está a ver · data e hora em que o cartão foi aberto */
+        const now = new Date(), pad2 = n => String(n).padStart(2, '0');
+        let wmName = window.cbWmName || localStorage.getItem('cbWmName') || '';
+        if (!window.cbWmName && typeof fetchUserName === 'function') {
+          window.cbWmName = wmName || ' ';
+          fetchUserName().then(n => { if (n && n !== 'Utilizador') { window.cbWmName = n; try { localStorage.setItem('cbWmName', n); } catch (_) {} } }).catch(() => {});
+        }
+        const wmText = escapeHTML(`${currentUserNint}${wmName.trim() ? ' · ' + wmName.trim() : ''} · ${pad2(now.getDate())}/${pad2(now.getMonth() + 1)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`);
+        const wm = `<div class="inem-wm" aria-hidden="true">${Array(16).fill(`<span>${wmText}</span>`).join('')}</div>`;
+        return `<div class="inem-card">${wm}<div class="inem-h">🚨 ${p.tipo === 'INEM-Reserva' ? 'SERVIÇO INEM-RESERVA' : 'SERVIÇO INEM'}${p.teste ? '<span class="inem-test">TESTE</span>' : ''}</div>` +
                row('Nr. CODU', escapeHTML(p.codu || '')) + row('Hora Alerta', escapeHTML(p.hora || '')) + row('Local', escapeHTML(p.local || '')) +
                row('Ponto Ref.', escapeHTML(p.ref || '')) + row('Vítima', escapeHTML(p.vitima || '')) + row('Situação', escapeHTML(p.situacao || '')) +
-               row('Triagem', pr) + row('Observações', escapeHTML(p.obs || '')) + row('GPS', gps) + `</div>`;
+               row('Triagem', pr) + row('Observações', escapeHTML(p.obs || '')) + row('GPS', gps) +
+               `<div class="inem-conf"><span class="material-icons">lock</span>Dados confidenciais — proibida a partilha</div></div>`;
       }
       async function openChat(n_int, name) {
         const messagesEl = document.getElementById("messages");
@@ -32669,6 +32687,11 @@
         }
         await loadMessages(currentChat);
       }
+      /* ================ SAÍDAS INEM: DESFOCAR FORA DA APP ================ */
+      /* ao sair da app (ecrã inicial, outra app, bloquear) as saídas INEM ficam desfocadas: não aparecem na lista de apps abertas */
+      document.addEventListener('visibilitychange', () => document.body.classList.toggle('cb-privacy', document.hidden));
+      window.addEventListener('pagehide', () => document.body.classList.add('cb-privacy'));
+      window.addEventListener('pageshow', () => document.body.classList.remove('cb-privacy'));
       /* ================ EVENT LISTENERS FOR CHAT TRACKING ================ */
       document.addEventListener('visibilitychange', () => {
         if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
@@ -34721,7 +34744,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.77 - 2026-12-05 - Chat: bolinhas do a escrever… mais pequenas';
+  window.CB360_BUILD='v22.78 - 2026-12-05 - Chat: saídas INEM com marca de água, aviso de dados confidenciais e desfocadas fora da app';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
