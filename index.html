@@ -30126,6 +30126,15 @@
       /* ============================================================
       ACTION / TYPING
       ============================================================ */
+      /* "a escrever…" como no WhatsApp: 3 bolinhas na conversa e texto verde na lista */
+      .message.typing-bubble {display: inline-flex; align-items: center; gap: 4px; padding: 12px 14px; width: auto; min-width: 0;}
+      .message.typing-bubble i {width: 7px; height: 7px; border-radius: 50%; background: var(--txt-2); opacity: .45; animation: cbTypingDot 1.2s infinite ease-in-out;}
+      .message.typing-bubble i:nth-child(2) {animation-delay: .2s;}
+      .message.typing-bubble i:nth-child(3) {animation-delay: .4s;}
+      @keyframes cbTypingDot {0%, 60%, 100% {transform: translateY(0); opacity: .45;} 30% {transform: translateY(-4px); opacity: 1;}}
+      .contact .typing-sub {display: none; color: #1fa855; font-style: italic; font-size: 12.5px;}
+      .contact.is-typing .typing-sub {display: block;}
+      .contact.is-typing .contact-info > :not(.name):not(.typing-sub) {display: none;}
       .typing-indicator {position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--txt-2); font-style: italic; background: var(--overlay-bg); padding: 6px 16px; border-radius: 20px; z-index: 1100; display: none; pointer-events: none; border: 1px solid var(--border); box-shadow: var(--sh-md); transition: opacity .2s ease; white-space: nowrap; max-width: 80%;}
       .action-bar {position: fixed; top: 100px; left: 0; right: 0; background: var(--surface); border-bottom: 2px solid var(--red); padding: 8px 15px; display: none; align-items: center; gap: 15px; z-index: 2000; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); transform: translateY(-100%); transition: transform .3s ease;}
       .action-bar.show {display: flex; transform: translateY(0); animation: slideDown .3s ease;}
@@ -32610,6 +32619,8 @@
           await new Promise(resolve => setTimeout(resolve, 150));
           setTimeout(() => scrollToBottom(), 200);
         }
+        if (window.cbStopTyping) window.cbStopTyping();
+        document.getElementById('typing-bubble')?.remove();
         currentChat = String(n_int);
         currentChatName = name;
         // Uma única entrada de histórico para "chat aberto": ao mudar de chat substitui, não empilha
@@ -33418,16 +33429,47 @@
             }
           }
         });
+        /* "a escrever…": só conta o sinal dirigido a mim (to); o envio para ao fim de 6 s sem novo sinal */
+        const typingTimers = new Map();
+        window.cbShowTyping = function (nint, on) {
+          nint = String(nint || '');
+          if (!nint) return;
+          clearTimeout(typingTimers.get(nint));
+          typingTimers.delete(nint);
+          if (on) typingTimers.set(nint, setTimeout(() => window.cbShowTyping(nint, false), 6000));
+          const contact = document.querySelector(`.contact[data-nint="${CSS.escape(nint)}"]`);
+          if (contact) {
+            let sub = contact.querySelector('.typing-sub');
+            if (!sub) {
+              sub = document.createElement('div');
+              sub.className = 'typing-sub';
+              sub.textContent = 'a escrever…';
+              contact.querySelector('.contact-info')?.appendChild(sub);
+            }
+            contact.classList.toggle('is-typing', !!on);
+          }
+          const box = document.getElementById('messages');
+          let bubble = document.getElementById('typing-bubble');
+          if (on && currentChat === nint && box) {
+            if (!bubble) {
+              bubble = document.createElement('div');
+              bubble.id = 'typing-bubble';
+              bubble.className = 'message other typing-bubble';
+              bubble.innerHTML = '<i></i><i></i><i></i>';
+            }
+            bubble.dataset.nint = nint;
+            box.appendChild(bubble);
+            scrollToBottom();
+          } else if (!on && bubble && bubble.dataset.nint === nint) {
+            bubble.remove();
+          }
+        };
         typingChannel.on('broadcast', {
           event: 'typing'
         }, (payload) => {
-          const data = payload.payload;
-          if (currentChat !== 'geral' && String(data.nint) === currentChat) {
-            const statusEl = document.getElementById("typing-status");
-            statusEl.textContent = `${currentChatName} está a escrever...`;
-            statusEl.style.display = data.isTyping ? 'block' : 'none';
-            if (data.isTyping) scrollToBottom();
-          }
+          const data = payload.payload || {};
+          if (String(data.to || '') !== String(currentUserNint)) return;
+          window.cbShowTyping(data.nint, !!data.isTyping);
         }).subscribe();
         window.readReceiptChannel = readReceiptChannel;
         const presenceChannel = supabaseClient.channel(`presence-cb360-${localStorage.getItem("currentCorpOperNr")}`, {
@@ -33460,26 +33502,28 @@
             });
           }
         });
-        let typingTimer;
+        let typingTimer, typingSentAt = 0, typingTo = '';
         const inputEl = document.getElementById("chat-input");
-        inputEl.addEventListener('input', () => {
-          if (currentChat === 'geral') return;
-          typingChannel.send({
-            type: 'broadcast',
-            event: 'typing',
-            payload: {n_int: String(currentUserNint), isTyping: true}
-          });
+        const sendTyping = (to, on) => typingChannel.send({
+          type: 'broadcast',
+          event: 'typing',
+          payload: {nint: String(currentUserNint), to: String(to), isTyping: on}
+        });
+        window.cbStopTyping = () => {
           clearTimeout(typingTimer);
-          typingTimer = setTimeout(() => {
-            typingChannel.send({
-              type: 'broadcast',
-              event: 'typing',
-              payload: {
-                nint: String(currentUserNint),
-                isTyping: false
-              }
-            });
-          }, 2000);
+          if (typingTo) { sendTyping(typingTo, false); typingTo = ''; typingSentAt = 0; }
+        };
+        inputEl.addEventListener('input', () => {
+          if (!currentChat || currentChat === 'geral') return;
+          if (!inputEl.value.trim()) return window.cbStopTyping();   /* caixa vazia (apagou ou enviou) */
+          if (typingTo && typingTo !== currentChat) window.cbStopTyping();
+          if (Date.now() - typingSentAt > 2500) {   /* no máximo um sinal a cada 2,5 s */
+            sendTyping(currentChat, true);
+            typingSentAt = Date.now();
+            typingTo = currentChat;
+          }
+          clearTimeout(typingTimer);
+          typingTimer = setTimeout(window.cbStopTyping, 3000);
         });
         document.getElementById("chat-send-btn").onclick = () => sendMessage();      
         inputEl.addEventListener('focus', () => {
@@ -34677,7 +34721,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.75 - 2026-12-05 - Chat: contacto fixo Central e saídas INEM enviadas pelo WSMS';
+  window.CB360_BUILD='v22.76 - 2026-12-05 - Chat: a escrever… (3 bolinhas) como no WhatsApp, também para a Central';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
