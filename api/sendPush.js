@@ -1,4 +1,4 @@
-    import webpush from 'web-push';
+        import webpush from 'web-push';
     import { createClient } from '@supabase/supabase-js';
     import ws from 'ws';
     import { randomUUID } from 'crypto';
@@ -64,7 +64,9 @@
           return res.status(200).json({ success: true, info: 'Nenhum dispositivo encontrado.' });
         }
         const pagina = /^[A-Za-z0-9_]{1,40}$/.test(String(body.pagina || '')) ? String(body.pagina) : '';
-        const chatNint = isAviso ? '' : (recipient === 'geral' ? 'geral' : senderNint);
+        /* mensagens enviadas em nome da Central (saídas INEM do WSMS): ao tocar, abre a conversa com a Central (9999), não com o OPTEL */
+        const asCentral = String(body.chat_as || '') === 'central';
+        const chatNint = isAviso ? '' : (recipient === 'geral' ? 'geral' : (asCentral ? '9999' : senderNint));
         const nid = randomUUID().replace(/-/g, '');
         const payload = JSON.stringify(isAviso
           ? { nid, title: senderName || 'CB360 Mobile', message: messageText, pagina, url: pagina ? `/?abrir=${pagina}` : '/' }
@@ -105,3 +107,4 @@
         return res.status(500).json({ error: 'Erro ao enviar notificação' });
       }
     }
+
