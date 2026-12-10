@@ -30132,7 +30132,18 @@
       .contact-avatar.central .material-icons {font-size: 22px;}
       .contact-avatar.group {background: linear-gradient(135deg, #455a64, #263238); color: #fff;}
       .contact-avatar.group .material-icons {font-size: 22px;}
-      .new-group-row {display: flex; justify-content: flex-end; padding: 0 12px 6px;}
+      .new-group-row {display: flex; justify-content: flex-end; gap: 6px; padding: 0 12px 6px; flex-wrap: wrap;}
+      /* comunidades (SQL 106) */
+      .contact-avatar.community {background: linear-gradient(135deg, #c62828, #7f0000); color: #fff; border-radius: 14px;}
+      .contact-avatar.community .material-icons {font-size: 22px;}
+      .contact.community-row {background: rgba(198,40,40,.06);}
+      .contact.community-sub {padding-left: 34px; position: relative;}
+      .contact.community-sub::before {content: ''; position: absolute; left: 22px; top: 0; bottom: 0; border-left: 2px solid rgba(198,40,40,.25);}
+      .contact.community-sub .contact-avatar {width: 38px; height: 38px; min-width: 38px;}
+      .contact.community-out {opacity: .55;}
+      .grp-card textarea {width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--txt-1); font: inherit; font-size: 14px; min-height: 56px; resize: vertical;}
+      .grp-sub {font-size: 12px; font-weight: 700; color: var(--txt-3); text-transform: uppercase; letter-spacing: .04em; margin-top: 4px;}
+      .grp-item.dis {opacity: .5;}
       .new-group-btn {display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--txt-1); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer;}
       .new-group-btn .material-icons {font-size: 18px; color: var(--red);}
       .grp-card {max-height: 86vh; display: flex; flex-direction: column; gap: 10px;}
@@ -30635,10 +30646,33 @@
           <button id="contact-menu-group-edit" class="btn-confirm-action" style="color:var(--txt-1); display:none;">
             <span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">group</span>Editar grupo
           </button>
+          <button id="contact-menu-com-edit" class="btn-confirm-action" style="color:var(--txt-1); display:none;">
+            <span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">diversity_3</span>Editar comunidade
+          </button>
+          <button id="contact-menu-com-leave" class="btn-confirm-action" style="color:var(--txt-1); display:none;">
+            <span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">logout</span>Sair da comunidade
+          </button>
           <button id="contact-menu-group-leave" class="btn-confirm-action" style="color:var(--txt-1); display:none;">
             <span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">logout</span>Sair do grupo
           </button>
           <button onclick="closeContactMenu()" class="btn-confirm-cancel">Cancelar</button>
+        </div>
+      </div>
+    </div>
+    <div id="com-editor-overlay" class="custom-confirm-overlay" style="display:none; z-index: 9000;">
+      <div class="custom-confirm-card grp-card" style="overflow-y:auto;">
+        <h3 id="com-title">Nova comunidade</h3>
+        <input type="text" id="com-name" maxlength="60" placeholder="Nome da comunidade" autocomplete="off">
+        <textarea id="com-desc" maxlength="300" placeholder="Descrição (opcional)"></textarea>
+        <div class="grp-sub">Grupos da comunidade</div>
+        <div class="grp-list" id="com-groups" style="min-height:80px; max-height:28vh;"></div>
+        <div class="grp-sub" id="com-adm-label">Administradores</div>
+        <div class="grp-list" id="com-admins" style="min-height:80px; max-height:28vh;"></div>
+        <div class="grp-count" id="com-count"></div>
+        <div class="grp-actions">
+          <button type="button" class="grp-del" id="com-delete" style="display:none;">Apagar comunidade</button>
+          <button type="button" class="grp-cancel" id="com-cancel">Cancelar</button>
+          <button type="button" class="grp-save" id="com-save">Guardar</button>
         </div>
       </div>
     </div>
@@ -31821,9 +31855,12 @@
       }
       async function loadGroups() {
         try {
-          const [{data: groups, error: e1}, {data: canManage, error: e2}] = await Promise.all([
+          const [{data: groups, error: e1}, {data: canManage, error: e2}, {data: comms, error: e3}] = await Promise.all([
             supabaseClient.rpc('cb360_chat_groups_mine', {p_as_central: false}),
-            supabaseClient.rpc('cb360_chat_group_can_manage', {p_as_central: false})]);
+            supabaseClient.rpc('cb360_chat_group_can_manage', {p_as_central: false}),
+            supabaseClient.rpc('cb360_chat_communities_mine', {p_as_central: false})]);
+          if (e3) console.error('Comunidades:', e3);
+          window.cbComms = comms || [];
           if (e1) console.error('Grupos:', e1);
           if (e2) console.error('Grupos (gerir):', e2);
           const map = {};
@@ -31839,6 +31876,40 @@
       function groupMembersLabel(g) {
         const n = Array.isArray(g.members) ? g.members.length : 0;
         return `${n} membro${n === 1 ? '' : 's'}`;
+      }
+      function renderCommunityContact(listEl, c) {
+        const div = document.createElement('div');
+        div.className = 'contact community-row';
+        div.setAttribute('data-nint', c.announce_ref);
+        div.onclick = () => openChat(c.announce_ref, c.name);
+        let pressTimer;
+        div.addEventListener('touchstart', () => { pressTimer = setTimeout(() => { if (navigator.vibrate) navigator.vibrate(50); openContactMenu(c.announce_ref, c.name); }, 500); }, {passive: true});
+        div.addEventListener('touchend', () => clearTimeout(pressTimer));
+        div.addEventListener('touchmove', () => clearTimeout(pressTimer));
+        div.addEventListener('contextmenu', e => { e.preventDefault(); openContactMenu(c.announce_ref, c.name); });
+        const n = (c.groups || []).length;
+        div.innerHTML = `
+          <div class="contact-avatar community"><span class="material-icons">diversity_3</span></div>
+          <div class="contact-info">
+            <div class="name">${escapeHTML(c.name)}</div>
+            <div class="nint"><span class="grp-tag"><span class="material-icons">campaign</span>Avisos</span>${n} grupo${n === 1 ? '' : 's'} · ${c.members} membros</div>
+          </div>
+          <div class="contact-right">
+            <div class="unread-slot"></div>
+            <div class="contact-status" id="status-${c.announce_ref}"></div>
+          </div>`;
+        listEl.appendChild(div);
+        (c.groups || []).forEach(x => {
+          const g = (window.cbGroups || {})[x.ref];
+          if (g) { renderGroupContact(listEl, g); listEl.lastChild.classList.add('community-sub'); return; }
+          const o = document.createElement('div');
+          o.className = 'contact community-sub community-out';
+          o.onclick = () => showSystemWarning('comunidade_grupo', x.name, 'Ainda não é membro deste grupo. Peça a um administrador do grupo para o adicionar.');
+          o.innerHTML = `
+            <div class="contact-avatar group"><span class="material-icons">groups</span></div>
+            <div class="contact-info"><div class="name">${escapeHTML(x.name)}</div><div class="nint">${x.members} membros · não é membro</div></div>`;
+          listEl.appendChild(o);
+        });
       }
       function renderGroupContact(listEl, g) {
         const div = document.createElement('div');
@@ -31921,6 +31992,87 @@
         document.getElementById('group-editor-overlay').style.display = 'flex';
         setTimeout(() => document.getElementById('grp-name').focus(), 50);
       }
+      /* ---------- editor de comunidade (SQL 106) ---------- */
+      let comEditing = null, comGroups = new Set(), comAdmins = new Set();
+      function openCommunityEditor(id = null) {
+        const c = id ? (window.cbComms || []).find(x => String(x.id) === String(id)) : null;
+        comEditing = c;
+        comGroups = new Set((c?.groups || []).map(x => String(x.id)));
+        const ann = c ? (window.cbGroups || {})[c.announce_ref] : null;
+        comAdmins = new Set((c?.admins || []).map(String).filter(n => nintKey(n) !== nintKey(currentUserNint)));
+        document.getElementById('com-title').textContent = c ? 'Editar comunidade' : 'Nova comunidade';
+        document.getElementById('com-name').value = c ? c.name : '';
+        document.getElementById('com-desc').value = c?.description || '';
+        document.getElementById('com-delete').style.display = c ? 'inline-block' : 'none';
+        /* grupos possíveis: os que eu gero sem comunidade e os desta comunidade */
+        const opts = Object.values(window.cbGroups || {}).filter(g => !g.is_announce && g.can_manage && (!g.community_id || (c && String(g.community_id) === String(c.id))))
+          .map(g => ({id: String(g.id), name: g.name, ok: true}));
+        (c?.groups || []).forEach(x => { if (!opts.some(o => o.id === String(x.id))) opts.push({id: String(x.id), name: x.name, ok: false}); });
+        const gl = document.getElementById('com-groups');
+        gl.innerHTML = opts.map(o => `<label class="grp-item${o.ok ? '' : ' dis'}"><input type="checkbox" data-g="${escapeHTML(o.id)}" ${comGroups.has(o.id) ? 'checked' : ''} ${o.ok ? '' : 'disabled'}><span class="grp-nm">${escapeHTML(o.name)}</span></label>`).join('')
+          || '<div style="padding:16px; text-align:center; opacity:.6;">Não há grupos que possa juntar. Crie primeiro os grupos.</div>';
+        gl.querySelectorAll('input[data-g]').forEach(cb => cb.addEventListener('change', () => { if (cb.checked) comGroups.add(cb.dataset.g); else comGroups.delete(cb.dataset.g); }));
+        const al = document.getElementById('com-admins');
+        document.getElementById('com-adm-label').style.display = c ? '' : 'none';
+        al.style.display = c ? '' : 'none';
+        if (c) {
+          const people = ((ann && ann.members) || []).filter(n => nintKey(n) !== '9999' && nintKey(n) !== nintKey(currentUserNint));
+          al.innerHTML = people.map(n => `<label class="grp-item"><input type="checkbox" data-a="${escapeHTML(n)}" ${[...comAdmins].some(a => nintKey(a) === nintKey(n)) ? 'checked' : ''}><span class="grp-nm">${escapeHTML(chatNameOf(n))}</span><small>${escapeHTML(n)}</small></label>`).join('')
+            || '<div style="padding:16px; text-align:center; opacity:.6;">Sem outros membros.</div>';
+          al.querySelectorAll('input[data-a]').forEach(cb => cb.addEventListener('change', () => {
+            [...comAdmins].filter(a => nintKey(a) === nintKey(cb.dataset.a)).forEach(a => comAdmins.delete(a));
+            if (cb.checked) comAdmins.add(cb.dataset.a);
+          }));
+        }
+        document.getElementById('com-count').textContent = c ? 'Os administradores escrevem nos avisos e gerem a comunidade. Tu continuas administrador.'
+          : 'Todos os membros dos grupos escolhidos entram nos avisos da comunidade. Depois de criar, pode escolher mais administradores.';
+        document.getElementById('com-editor-overlay').style.display = 'flex';
+        setTimeout(() => document.getElementById('com-name').focus(), 50);
+      }
+      function closeCommunityEditor() { document.getElementById('com-editor-overlay').style.display = 'none'; comEditing = null; }
+      async function saveCommunityEditor() {
+        const name = (document.getElementById('com-name').value || '').trim();
+        if (!name) return showSystemWarning('comunidade_nome', 'Nome em falta', 'Escreva o nome da comunidade.');
+        const btn = document.getElementById('com-save');
+        btn.disabled = true;
+        const c = comEditing;
+        const {data: cid, error} = await supabaseClient.rpc('cb360_chat_community_save', {
+          p_id: c ? c.id : null, p_name: name, p_description: (document.getElementById('com-desc').value || '').trim(),
+          p_groups: Array.from(comGroups).map(Number), p_admins: c ? Array.from(comAdmins).concat([String(currentUserNint)]) : null, p_as_central: false});
+        btn.disabled = false;
+        if (error) return showSystemWarning('comunidade_erro', 'Não foi possível guardar', error.message || 'Erro ao guardar a comunidade.');
+        closeCommunityEditor();
+        await reloadChatList();
+        const nc = (window.cbComms || []).find(x => String(x.id) === String(cid));
+        if (!c && nc) openChat(nc.announce_ref, nc.name);
+      }
+      async function deleteCommunityEditor() {
+        const c = comEditing;
+        if (!c) return;
+        const ok = await confirmCriticalAction(c.name, {button: 'Sim, apagar a comunidade',
+          html: `A comunidade <strong>${escapeHTML(c.name)}</strong> e os seus avisos deixam de aparecer a todos.<br><br>Os grupos continuam a existir.`});
+        if (!ok) return;
+        const {error} = await supabaseClient.rpc('cb360_chat_community_archive', {p_id: c.id, p_as_central: false});
+        if (error) return showSystemWarning('comunidade_erro', 'Não foi possível apagar', error.message || 'Erro ao apagar a comunidade.');
+        closeCommunityEditor();
+        if (currentChat === c.announce_ref) goBackToMain();
+        await reloadChatList();
+      }
+      async function leaveCommunity(id) {
+        const c = (window.cbComms || []).find(x => String(x.id) === String(id));
+        if (!c) return;
+        const ok = await confirmCriticalAction(c.name, {button: 'Sim, sair da comunidade',
+          html: `Vai sair da comunidade <strong>${escapeHTML(c.name)}</strong>: sai dos avisos e de todos os grupos dela.<br><br>Para voltar, um administrador tem de o adicionar outra vez.`});
+        if (!ok) return;
+        const {error} = await supabaseClient.rpc('cb360_chat_community_leave', {p_id: c.id, p_as_central: false});
+        if (error) return showSystemWarning('comunidade_erro', 'Não foi possível sair', error.message || 'Erro ao sair da comunidade.');
+        closeContactMenu();
+        if (currentChat === c.announce_ref || (c.groups || []).some(x => x.ref === currentChat)) goBackToMain();
+        await reloadChatList();
+      }
+      document.getElementById('com-cancel')?.addEventListener('click', closeCommunityEditor);
+      document.getElementById('com-save')?.addEventListener('click', saveCommunityEditor);
+      document.getElementById('com-delete')?.addEventListener('click', deleteCommunityEditor);
       /* grupo de avisos: quem não é administrador lê e reage, mas não escreve (a base de dados também recusa) */
       function applyGroupWriteLock() {
         const g = isGroupRef(currentChat) ? (window.cbGroups || {})[currentChat] : null;
@@ -32071,11 +32223,14 @@
         if (window.cbCanManageGroups) {
           const row = document.createElement('div');
           row.className = 'new-group-row';
-          row.innerHTML = '<button type="button" class="new-group-btn"><span class="material-icons">group_add</span>Novo grupo</button>';
-          row.querySelector('button').onclick = () => openGroupEditor();
+          row.innerHTML = '<button type="button" class="new-group-btn" data-k="com"><span class="material-icons">diversity_3</span>Nova comunidade</button><button type="button" class="new-group-btn" data-k="grp"><span class="material-icons">group_add</span>Novo grupo</button>';
+          row.querySelector('[data-k="grp"]').onclick = () => openGroupEditor();
+          row.querySelector('[data-k="com"]').onclick = () => openCommunityEditor();
           listEl.insertBefore(row, listEl.firstChild);
         }
-        Object.values(window.cbGroups).forEach(g => renderGroupContact(listEl, g));
+        /* comunidades: a linha da comunidade abre os avisos; por baixo os grupos dela (os outros esbatidos) */
+        (window.cbComms || []).forEach(c => renderCommunityContact(listEl, c));
+        Object.values(window.cbGroups).filter(g => !g.community_id && !g.is_announce).forEach(g => renderGroupContact(listEl, g));
         users.forEach(user => {
           if (String(user.n_int) === currentUserNint) return;
           const contactId = String(user.n_int);
@@ -34433,15 +34588,24 @@
         }
         const grpEditBtn = document.getElementById('contact-menu-group-edit');
         const grpLeaveBtn = document.getElementById('contact-menu-group-leave');
+        const comEditBtn = document.getElementById('contact-menu-com-edit');
+        const comLeaveBtn = document.getElementById('contact-menu-com-leave');
         grpEditBtn.style.display = 'none';
         grpLeaveBtn.style.display = 'none';
+        comEditBtn.style.display = 'none';
+        comLeaveBtn.style.display = 'none';
+        const com = (window.cbComms || []).find(c => c.announce_ref === String(contactNint));
         if (String(contactNint) === 'geral' || isGroupRef(contactNint)) {
           document.getElementById('contact-menu-overlay').style.display = 'flex';
           blockBtn.style.display = 'none';
           clearBtn.style.display = 'none';
           muteBtn.style.display = 'block';
           muteBtn.onclick = () => toggleMuteUser();
-          if (isGroupRef(contactNint)) {
+          if (com) {   /* avisos da comunidade */
+            if (com.can_manage) { comEditBtn.style.display = 'block'; comEditBtn.onclick = () => { closeContactMenu(); openCommunityEditor(com.id); }; }
+            comLeaveBtn.style.display = 'block';
+            comLeaveBtn.onclick = () => leaveCommunity(com.id);
+          } else if (isGroupRef(contactNint)) {
             if (window.cbGroups?.[String(contactNint)]?.can_manage) {   /* administrador deste grupo (SQL 104) */
               grpEditBtn.style.display = 'block';
               grpEditBtn.onclick = () => { const ref = String(contactNint); closeContactMenu(); openGroupEditor(ref); };
@@ -35214,7 +35378,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.88 - 2026-12-10 - Chat: administradores de grupo e grupos de avisos; seta de reencaminhada corrigida; saídas INEM sem reencaminhar nem copiar';
+  window.CB360_BUILD='v22.89 - 2026-12-10 - Chat: comunidades (grupos juntos com avisos próprios)';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
