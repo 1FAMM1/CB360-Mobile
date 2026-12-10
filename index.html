@@ -3358,13 +3358,62 @@
           }
         });
       }
-      /* turnos de serviço: os de dia (D, M, HA, HR) contam juntos; o N é a noite */
-      const DAY_SHIFTS = ["D", "M", "HA", "HR"];
-      const WORK_SHIFTS = [...DAY_SHIFTS, "N"];
-      const WORK_SHIFTS_IN = WORK_SHIFTS.join(",");
+      /* TURNOS DA CORPORAÇÃO: vêm da Configuração de Turnos do Online (reg_employee_shift_types; SQL 94 e 108).
+         Dia = categorias Diurno e Trabalho; noite = Noturno; ausências = Baixa, Formação, Licenças, Dispensa, Faltas…
+         Horas (com feriado e véspera), cores e horário de cada turno também. Sem configuração ficam os valores de origem. */
+      let DAY_SHIFTS = ["D", "M", "HA", "HR"];
+      let NIGHT_SHIFTS = ["N"];
+      let WORK_SHIFTS = [...DAY_SHIFTS, ...NIGHT_SHIFTS];
+      let WORK_SHIFTS_IN = WORK_SHIFTS.join(",");
       /* ausências que também aparecem ao abrir um dia (de dia e de noite), com a etiqueta do código */
-      const ABSENCE_SHIFTS = ["BX", "DP", "FOR", "LC", "LN", "LP"];
-      const SHIFT_VALUES = {"D": 12, "N": 12, "FE": 8, "M": 8, "HR": 10, "BX": 8, "FOR": 8, "FO": 0, "LC": 8, "LP": 8, "DP": 0, "LN": 8, "FI": 8, "FJ": 8, "HA": 8};
+      let ABSENCE_SHIFTS = ["BX", "DP", "FOR", "LC", "LN", "LP"];
+      let SHIFT_VALUES = {"D": 12, "N": 12, "FE": 8, "M": 8, "HR": 10, "BX": 8, "FOR": 8, "FO": 0, "LC": 8, "LP": 8, "DP": 0, "LN": 8, "FI": 8, "FJ": 8, "HA": 8};
+      let SHIFT_CFG = {};   /* código -> linha da configuração */
+      const SHIFT_END_DEFAULT = {D: [20, 0], N: [8, 0], M: [17, 0], HA: [17, 0], HR: [19, 0]};
+      const ABSENCE_CATS = ["sick", "training", "justified_absence", "unjustified_absence", "parental", "bereavement", "marriage", "dispensation", "breastfeeding"];
+      let NIGHT_START = 20, NIGHT_END = 8;   /* fronteira dia/noite (do 1.º turno noturno configurado) */
+      const hm = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); return m ? [parseInt(m[1], 10), parseInt(m[2], 10)] : null; };
+      function shiftEnd(code) {
+        return hm(SHIFT_CFG[code]?.end_time) || SHIFT_END_DEFAULT[code] || (NIGHT_SHIFTS.includes(code) ? [NIGHT_END, 0] : [NIGHT_START, 0]);
+      }
+      const isNightShift = code => NIGHT_SHIFTS.includes(code) || code === "N";
+      let shiftCfgPromise = null;
+      function loadShiftCfg() {
+        if (!shiftCfgPromise) shiftCfgPromise = (async () => {
+          const corp = localStorage.getItem("currentCorpOperNr");
+          if (!corp) return;
+          const base = `${SUPABASE_URL}/rest/v1/reg_employee_shift_types?corp_oper_nr=eq.${encodeURIComponent(corp)}&active=eq.true&order=sort_order.asc&select=code,description,hours,hours_holiday,hours_before_holiday,bg_color,text_color,category`;
+          try {
+            let res = await fetch(`${base},start_time,end_time`, {headers: getSupabaseHeaders()});
+            if (!res.ok) res = await fetch(base, {headers: getSupabaseHeaders()});   /* antes do SQL 108 */
+            if (!res.ok) throw new Error(await res.text());
+            const rows = await res.json();
+            if (!Array.isArray(rows) || !rows.length) return;
+            const cfg = {}, day = [], night = [], abs = [];
+            rows.forEach(r => {
+              const code = String(r.code || "").trim().toUpperCase();
+              if (!code) return;
+              cfg[code] = r;
+              const cat = String(r.category || "").toLowerCase();
+              if (cat === "night") night.push(code);
+              else if (cat === "day" || cat === "work") day.push(code);
+              else if (ABSENCE_CATS.includes(cat)) abs.push(code);
+            });
+            SHIFT_CFG = cfg;
+            if (day.length || night.length) { DAY_SHIFTS = day; NIGHT_SHIFTS = night; WORK_SHIFTS = [...day, ...night]; WORK_SHIFTS_IN = WORK_SHIFTS.map(encodeURIComponent).join(","); }
+            if (abs.length) ABSENCE_SHIFTS = abs;
+            Object.keys(cfg).forEach(c => { SHIFT_VALUES[c] = Number(cfg[c].hours) || 0; });
+            const n0 = cfg[NIGHT_SHIFTS[0]];
+            if (hm(n0?.start_time)) NIGHT_START = hm(n0.start_time)[0];
+            if (hm(n0?.end_time)) NIGHT_END = hm(n0.end_time)[0];
+          } catch (err) {
+            console.warn("[CB360] Configuração de turnos não carregada (ficam os turnos de origem):", err);
+          }
+        })();
+        return shiftCfgPromise;
+      }
+      /* cor de um turno: a configurada; sem ela, a de origem (classes type-X) */
+      const shiftStyle = code => { const c = SHIFT_CFG[code]; return c && c.bg_color ? `background:${c.bg_color};color:${c.text_color || "#000"};` : ""; };
       function toLocalYMD(date) {
         return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
       }
@@ -3445,7 +3494,16 @@
           if (!val) continue;
           let hours = SHIFT_VALUES[val];
           if (hours === undefined) continue;
-          if (val === "N") {
+          const cfg = SHIFT_CFG[val];
+          if (cfg) {   /* como no Online: horas de feriado e de véspera de feriado configuradas no turno */
+            const num = v => (v === null || v === undefined || v === "") ? null : Number(v);
+            const h = holidayMap.get(dayNum);
+            if (h && !h.optional) { if (num(cfg.hours_holiday) !== null) hours = num(cfg.hours_holiday); }
+            else {
+              const nh = dayNum < daysInMonth ? holidayMap.get(dayNum + 1) : getHolidayMapForMonth(year, month + 1).get(1);
+              if (nh && !nh.optional && num(cfg.hours_before_holiday) !== null) hours = num(cfg.hours_before_holiday);
+            }
+          } else if (val === "N") {
             const h = holidayMap.get(dayNum), nh = holidayMap.get(dayNum + 1);
             if (h && !h.optional) hours = 16;
             else if (nh && !nh.optional) hours = 20;
@@ -3506,7 +3564,7 @@
           return;
         }
         chipsEl.innerHTML = items.map(it =>
-        `<span class="day-chip type-${it.type}${it.past ? ' past' : ''}">${it.day}${it.suffix || ''}</span>`
+        `<span class="day-chip type-${it.type}${it.past ? ' past' : ''}" style="${it.past ? '' : shiftStyle(it.type)}">${it.day}${it.suffix || ''}</span>`
         ).join('');
         section.style.display = "flex";
         wrapper.style.display = "flex";
@@ -3554,6 +3612,7 @@
         }
         const month = monthIndex + 1;
         const year = getWorkYear(monthIndex);
+        await loadShiftCfg();
         try {
           const url =
             `${SUPABASE_URL}/rest/v1/reg_employee_shifts?` +
@@ -3661,6 +3720,11 @@
         return card;
       }       
       function getServiceInfo(code) {
+        const c = SHIFT_CFG[code];
+        if (c) {
+          const a = hm(c.start_time), b = hm(c.end_time), f = x => `${String(x[0]).padStart(2, "0")}:${String(x[1]).padStart(2, "0")}`;
+          return {tipo: String(c.description || code).toUpperCase(), turno: a && b ? `${f(a)}-${f(b)}` : (c.description || "-")};
+        }
         const map = {D: {tipo: "TURNO DIURNO", turno: "08:00-20:00"}, N: {tipo: "TURNO NOCTURNO", turno: "20:00-08:00"}, M: {tipo: "TURNO MANHÃ", turno: "09:00-17:00"},
                      HA: {tipo: "AMAMENTAÇÃO", turno: "Horário reduzido"}, HR: {tipo: "TURNO 09-19", turno: "09:00-19:00"}};
         return map[code] || {tipo: code, turno: "-"};
@@ -3697,7 +3761,7 @@
           (await tRes.json()).forEach(t => { const n = norm(t.n_int); if (n) tagBy[n] = PLAN_TEAM_TAGS[t.team_name]; });
           elements.forEach(e => {
             const sv = String(e.serviceValue || "").toUpperCase();
-            const inShift = planShift === "N" ? ["N", "PN", "EN", "ET"].includes(sv) : [...DAY_SHIFTS, "ED", "ET"].includes(sv);
+            const inShift = planShift === "N" ? [...NIGHT_SHIFTS, "N", "PN", "EN", "ET"].includes(sv) : [...DAY_SHIFTS, "ED", "ET"].includes(sv);
             const tag = tagBy[norm(e.n_int)];
             if (inShift && tag) e.planTag = tag;
           });
@@ -3743,14 +3807,17 @@
               return [];
             }
           }
+          await loadShiftCfg();
           const shiftValue = String(value || "")
           .trim()
           .toUpperCase();
-          if (!WORK_SHIFTS.includes(shiftValue) && shiftValue !== "AUS") {
+          /* "D" e "N" pedem todos os turnos de dia / de noite da corporação */
+          if (!WORK_SHIFTS.includes(shiftValue) && !["AUS", "D", "N"].includes(shiftValue)) {
             console.error("[CB360] TURNO INVÁLIDO:", value);
             return [];
           }
-          const allowedShifts = shiftValue === "AUS" ? ABSENCE_SHIFTS : shiftValue === "N" ? ["N"] : DAY_SHIFTS;
+          const allowedShifts = shiftValue === "AUS" ? ABSENCE_SHIFTS : isNightShift(shiftValue) ? NIGHT_SHIFTS : DAY_SHIFTS;
+          if (!allowedShifts.length) return [];
           const url =
             `${SUPABASE_URL}/rest/v1/reg_employee_shifts?` +
             `select=n_int,shift,is_optel,is_eip` +
@@ -3758,7 +3825,7 @@
             `&day=eq.${day}` +
             `&month=eq.${month}` +
             `&year=eq.${year}` +
-            `&shift=in.(${allowedShifts.join(",")})`;
+            `&shift=in.(${allowedShifts.map(encodeURIComponent).join(",")})`;
           const response = await fetch(url, {
             headers: getSupabaseHeaders()
           });
@@ -3890,10 +3957,43 @@
                            {title: 'OPTEL', prefix: 'OPC', icon: 'cell_tower', color: '#8e24aa'}, {title: 'EIP', prefix: 'EIP', icon: 'local_fire_department', color: '#c62828'},
                            {title: 'PIQUETE', prefix: '#VOL-PN', icon: 'shield', color: '#0282fa'}, {title: 'ECIN', prefix: '#VOL-ECIN', icon: 'local_fire_department', color: '#f9a825', on: '#212121'}];
       const modalGroupOther = {title: 'OUTROS', icon: 'groups', color: '#757575'};
+      /* grupos das equipas: os da Configuração de Turnos (reg_employee_groups, prefixos de equipa);
+         os códigos de origem mantêm o nome curto, o ícone e a cor de sempre */
+      const KNOWN_GROUP_LOOK = {INEM: 0, TDNU: 1, OPC: 2, EIP1: 3, EIP2: 3};
+      let groupsCfgPromise = null;
+      function loadGroupsCfg() {
+        if (!groupsCfgPromise) groupsCfgPromise = (async () => {
+          const corp = localStorage.getItem("currentCorpOperNr");
+          if (!corp) return;
+          try {
+            const res = await fetch(`${SUPABASE_URL}/rest/v1/reg_employee_groups?select=code,title,team_prefixes,bg_color&corp_oper_nr=eq.${encodeURIComponent(corp)}&active=eq.true&order=sort_order.asc`, {headers: getSupabaseHeaders()});
+            if (!res.ok) throw new Error(await res.text());
+            const rows = await res.json();
+            if (!Array.isArray(rows) || !rows.length) return;
+            const out = [];
+            rows.forEach(r => {
+              const code = String(r.code || '').toUpperCase(), known = KNOWN_GROUP_LOOK[code];
+              const look = known !== undefined ? modalGroups[known] : {title: String(r.title || code).toUpperCase(), icon: 'groups', color: r.bg_color || '#455a64'};
+              const prefixes = (r.team_prefixes || []).map(p => String(p).toUpperCase().replace(/[\s_-]/g, '')).filter(Boolean);
+              const ex = out.find(g => g.title === look.title);
+              if (ex) ex.prefixes.push(...prefixes);
+              else out.push({...look, prefixes});
+            });
+            const vol = modalGroups.filter(g => String(g.prefix || '').startsWith('#VOL'));
+            /* OPTEL e EIP também agrupam por marcação (is_optel / is_eip) */
+            ['OPTEL', 'EIP'].forEach(t => { if (!out.some(g => g.title === t)) { const g = modalGroups.find(x => x.title === t); out.push({...g, prefixes: []}); } });
+            modalGroups.splice(0, modalGroups.length, ...out, ...vol);
+          } catch (err) {
+            console.warn('[CB360] Grupos não carregados (ficam os de origem):', err);
+          }
+        })();
+        return groupsCfgPromise;
+      }
       function groupOfTeam(team) {
-        const t = String(team || '').toUpperCase();
-        const g = modalGroups.find(g => t.startsWith(g.prefix));
-        return g ? g.title : 'OUTROS';
+        const t = String(team || '').toUpperCase().replace(/[\s_-]/g, '');
+        let best = null, len = 0;
+        modalGroups.forEach(g => (g.prefixes || [g.prefix]).forEach(p => { if (p && !p.startsWith('#') && t.startsWith(p) && p.length > len) { best = g; len = p.length; } }));
+        return best ? best.title : 'OUTROS';
       }
       function groupsOfElement(e) {
         if (e.isVolunteer) return [e.serviceValue === 'PN' ? 'PIQUETE' : 'ECIN'];
@@ -3902,7 +4002,8 @@
         if (e.isEip) g.push('EIP');
         return g.length ? g : [groupOfTeam(e.team)];
       }
-      function openServiceModal(title, elements) {
+      async function openServiceModal(title, elements) {
+        await loadGroupsCfg();
         const modal = document.getElementById('serviceModal');
         const container = document.getElementById('modalElementsContainer');
         const modalTitle = document.getElementById('modalTitle');
@@ -3963,7 +4064,8 @@
             if (e.serviceValue) {
               const badge = document.createElement('span');
               badge.textContent = e.serviceValue;
-              const colorInfo = serviceColors[e.serviceValue] || { bg: 'var(--red)', text: '#fff' };
+              const cfgC = SHIFT_CFG[e.serviceValue];
+              const colorInfo = (cfgC && cfgC.bg_color ? {bg: cfgC.bg_color, text: cfgC.text_color || '#000'} : null) || serviceColors[e.serviceValue] || { bg: 'var(--red)', text: '#fff' };
               badge.style.cssText = `position: absolute; top: -6px; right: -6px; background: ${colorInfo.bg}; color: ${colorInfo.text}; font-size: 10px; font-weight: 700;
                                      padding: 3px 7px; border-radius: 10px; box-shadow: var(--sh-sm); letter-spacing: 0.3px;`;
               card.appendChild(badge);
@@ -4005,8 +4107,10 @@
             return;
           }
         }
-        const shiftsToCount = {D: DAY_SHIFTS, M: DAY_SHIFTS, HA: DAY_SHIFTS, HR: DAY_SHIFTS, N: ["N"]};
-        const shiftEndHour = {D: 20, N: 8, M: 17, HA: 17, HR: 19};
+        await loadShiftCfg();
+        const shiftsToCount = {};
+        DAY_SHIFTS.forEach(s => { shiftsToCount[s] = DAY_SHIFTS; });
+        NIGHT_SHIFTS.forEach(s => { shiftsToCount[s] = NIGHT_SHIFTS; });
         const normalizeNInt = n => String(n ?? "")
           .trim()
           .replace(/^0+(?=\d)/, "");
@@ -4061,8 +4165,10 @@
           .filter(service => {
             const isPreviousMonth = service.year < currentYear || (service.year === currentYear && service.month < currentMonth);
             if (isPreviousMonth) return true;
-            const end = new Date(service.year, service.month - 1, service.day, shiftEndHour[service.value], 0, 0, 0);
-            if (service.value === "N") {
+            const [eh, em] = shiftEnd(service.value);
+            const end = new Date(service.year, service.month - 1, service.day, eh, em, 0, 0);
+            const st = hm(SHIFT_CFG[service.value]?.start_time);
+            if (isNightShift(service.value) || (st && (eh * 60 + em) <= (st[0] * 60 + st[1]))) {   /* acaba no dia seguinte */
               end.setDate(end.getDate() + 1);
             }
             return end > now;
@@ -4224,8 +4330,9 @@
           const now = new Date();
           const isToday = now.getFullYear() === year && now.getMonth() + 1 === month && now.getDate() === day;
           const h = now.getHours();
-          const showDay = !isToday || h < 20;
-          const showNight = !isToday || h < 8 || h >= 20;
+          await loadShiftCfg();
+          const showDay = !isToday || h < NIGHT_START;
+          const showNight = !isToday || h < NIGHT_END || h >= NIGHT_START;
           /* Central (Planeamento Diário): de dia só profissionais; a partir das 20h também os voluntários (PN, EN, ET).
              Outros dias, ou hoje antes das 08h: voluntários de todos os turnos */
           let volValues = [];
@@ -4286,6 +4393,7 @@
             const nintCorp = validateCorpData();
             const corpOperNr = localStorage.getItem("currentCorpOperNr");
             if (!nintCorp || !corpOperNr) return;
+            await loadShiftCfg();
             const res = await fetch(
               `${SUPABASE_URL}/rest/v1/reg_employee_shifts?select=day,shift` +
               `&n_int=eq.${nintCorp}&corp_oper_nr=eq.${corpOperNr}` +
@@ -4297,7 +4405,7 @@
             rows.forEach(r => {
               const el = dayEls[Number(r.day)];
               const type = String(r.shift).trim().toUpperCase();
-              if (el && WORK_SHIFTS.includes(type)) el.classList.add(`type-${type}`);
+              if (el && WORK_SHIFTS.includes(type)) { el.classList.add(`type-${type}`); const sty = shiftStyle(type); if (sty) el.style.cssText += sty; }
             });
           } catch (err) {
             console.error("[CB360] Erro ao carregar turnos no calendário:", err);
@@ -35378,7 +35486,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.89 - 2026-12-10 - Chat: comunidades (grupos juntos com avisos próprios)';
+  window.CB360_BUILD='v22.90 - 2026-12-10 - Escalas (profissionais): turnos, horas, cores e grupos da Configuração de Turnos de cada corporação';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
