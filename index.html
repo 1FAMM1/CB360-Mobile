@@ -30436,6 +30436,43 @@
       .audio-progress-fill::after {content: ''; position: absolute; right: -1px; top: 50%; transform: translateY(-50%); width: 10px; height: 10px; background: #fff; border-radius: 50%; opacity: 0; box-shadow: 0 2px 6px rgba(52, 183, 241, .5), 0 0 0 2px #34b7f1; transition: opacity .2s ease;}
       .audio-progress-bar:hover .audio-progress-fill::after {opacity: 1;}
       .audio-info {display: flex; justify-content: space-between; align-items: center;}
+      /* menções @ */
+      .mention {color: #1565c0; font-weight: 700;}
+      .message.self .mention, .dark-mode .mention {color: #90caf9;}
+      .mention.me {background: rgba(255, 213, 79, .35); border-radius: 4px; padding: 0 2px;}
+      #mention-box {display: none; position: fixed; left: 10px; right: 10px; z-index: 10002; max-height: 220px; overflow-y: auto; background: var(--surface, #fff); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.25);}
+      #mention-box .mb-it {display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 14.5px; color: var(--txt-1, #222); border-bottom: 1px solid var(--border, #eee); cursor: pointer;}
+      #mention-box .mb-it:last-child {border-bottom: 0;}
+      #mention-box .mb-it small {color: var(--txt-3, #888); margin-left: auto;}
+      /* mensagem fixada */
+      .pinned-banner.pin-msg {cursor: pointer;}
+      .pinned-banner .pin-x {margin-left: auto; border: 0; background: none; color: inherit; opacity: .7; padding: 0 0 0 8px;}
+      .pin-mark {font-size: 13px !important; vertical-align: -2px; opacity: .7; margin-right: 2px;}
+      /* menu do clip e sondagens */
+      #attach-choice {display: none; position: fixed; z-index: 10002; background: var(--surface, #fff); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.25); overflow: hidden; min-width: 190px;}
+      #attach-choice button {display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; padding: 13px 16px; font: inherit; font-size: 15px; color: var(--txt-1, #222); text-align: left;}
+      #attach-choice button + button {border-top: 1px solid var(--border, #eee);}
+      #attach-choice .material-icons {color: var(--red, #c62828);}
+      .poll-card {min-width: 220px; max-width: 280px;}
+      .poll-q {font-weight: 700; font-size: 15px; margin-bottom: 4px; display: flex; gap: 6px; align-items: flex-start;}
+      .poll-q .material-icons {font-size: 18px; margin-top: 2px;}
+      .poll-sub {font-size: 11.5px; opacity: .7; margin-bottom: 6px;}
+      .poll-opt {position: relative; display: block; width: 100%; text-align: left; border: 1px solid rgba(0,0,0,.12); background: rgba(255,255,255,.55); border-radius: 10px; padding: 8px 44px 8px 34px; margin: 5px 0; font: inherit; font-size: 14px; color: inherit; overflow: hidden; cursor: pointer;}
+      .message.self .poll-opt {background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.3);}
+      .poll-opt .pb {position: absolute; left: 0; top: 0; bottom: 0; background: rgba(76,175,80,.28); z-index: 0; transition: width .25s;}
+      .poll-opt .pt, .poll-opt .pc, .poll-opt .pk {position: relative; z-index: 1;}
+      .poll-opt .pk {position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 18px;}
+      .poll-opt .pc {position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 700;}
+      .poll-opt.mine {border-color: #43a047;}
+      .poll-total {font-size: 11.5px; opacity: .75; margin-top: 4px;}
+      #poll-overlay .grp-card input[type=text] {margin-bottom: 8px;}
+      .poll-opt-row {display: flex; gap: 6px; align-items: center;}
+      .poll-opt-row input {flex: 1;}
+      .poll-opt-row button {border: 0; background: none; color: var(--txt-3, #888);}
+      /* conversas fixadas e arquivadas (só neste telemóvel) */
+      .contact .pin-ico {font-size: 16px; color: var(--txt-3, #888); transform: rotate(45deg);}
+      .contact.archived-hidden {display: none !important;}
+      .archived-row {display: flex; align-items: center; gap: 12px; padding: 12px 18px; color: var(--txt-2, #555); font-weight: 600; cursor: pointer; border-top: 1px solid var(--border, #eee);}
       /* velocidade do áudio (1x / 1,5x / 2x) */
       .audio-speed {flex: none; border: 0; border-radius: 999px; padding: 2px 7px; font: 700 11px/1.4 inherit; background: rgba(255,255,255,.25); color: inherit; cursor: pointer; min-width: 34px;}
       /* deslizar para responder */
@@ -30602,6 +30639,7 @@
         <button class="action-btn" id="action-copy" onclick="actionCopy()" title="Copiar"><span class="material-icons">content_copy</span></button>
         <button class="action-btn" id="action-forward" onclick="actionForward()" title="Encaminhar"><span class="material-icons">forward</span></button>
         <button class="action-btn" id="action-delete" onclick="actionDelete()" title="Apagar"><span class="material-icons">delete</span></button>
+        <button class="action-btn" id="action-pin" onclick="actionPin()" title="Fixar"><span class="material-icons">push_pin</span></button>
         <button class="action-btn" id="action-edit" onclick="actionEdit()" title="Editar"><span class="material-icons">edit</span></button>
       </div>
     </div>
@@ -30769,6 +30807,8 @@
           <button id="contact-menu-clear" class="btn-confirm-action" style="color:var(--txt-1);">
             <span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">delete</span>Limpar Conversa
           </button>
+          <button id="contact-menu-pin" class="btn-confirm-action" style="color:var(--txt-1);"><span class="material-icons">push_pin</span>Fixar conversa</button>
+          <button id="contact-menu-archive" class="btn-confirm-action" style="color:var(--txt-1);"><span class="material-icons">archive</span>Arquivar conversa</button>
           <button id="contact-menu-group-edit" class="btn-confirm-action" style="color:var(--txt-1); display:none;">
             <span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">group</span>Editar grupo
           </button>
@@ -30782,6 +30822,25 @@
             <span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">logout</span>Sair do grupo
           </button>
           <button onclick="closeContactMenu()" class="btn-confirm-cancel">Cancelar</button>
+        </div>
+      </div>
+    </div>
+    <div id="mention-box"></div>
+    <div id="attach-choice">
+      <button type="button" data-k="file"><span class="material-icons">attach_file</span>Ficheiro ou vídeo</button>
+      <button type="button" data-k="poll"><span class="material-icons">poll</span>Sondagem</button>
+    </div>
+    <div id="poll-overlay" class="custom-confirm-overlay" style="display:none; z-index: 9000;">
+      <div class="custom-confirm-card grp-card" style="overflow-y:auto;">
+        <h3>Nova sondagem</h3>
+        <input type="text" id="poll-question" maxlength="200" placeholder="Pergunta" autocomplete="off">
+        <div class="grp-sub">Opções</div>
+        <div id="poll-options"></div>
+        <button type="button" id="poll-add" class="new-group-btn" style="align-self:flex-start;"><span class="material-icons">add</span>Adicionar opção</button>
+        <label class="grp-sw"><input type="checkbox" id="poll-multi"><div><b>Várias respostas</b><span>Cada pessoa pode escolher mais de uma opção.</span></div></label>
+        <div class="grp-actions">
+          <button type="button" class="grp-cancel" id="poll-cancel">Cancelar</button>
+          <button type="button" class="grp-save" id="poll-send">Enviar</button>
         </div>
       </div>
     </div>
@@ -32119,6 +32178,228 @@
         document.getElementById('group-editor-overlay').style.display = 'flex';
         setTimeout(() => document.getElementById('grp-name').focus(), 50);
       }
+      /* ===================== MENÇÕES @ (grupos e Geral) ===================== */
+      let pendingMentions = [];   /* [{nint, name}] escolhidos ao escrever */
+      function mentionCandidates() {
+        const me = nintKey(currentUserNint);
+        let list = [];
+        if (currentChat === 'geral') list = (window.allUsers || []).map(u => String(u.n_int));
+        else if (isGroupRef(currentChat)) list = (((window.cbGroups || {})[currentChat] || {}).members || []).map(String);
+        return list.filter(n => nintKey(n) !== me && nintKey(n) !== '9999').map(n => ({nint: n, name: chatNameOf(n)}));
+      }
+      const escRx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      function highlightMentions(html) {
+        if (!html || html.indexOf('@') < 0) return html;
+        const names = (window.allUsers || []).map(u => escapeHTML(u.abv_name || '')).filter(Boolean).sort((a, b) => b.length - a.length);
+        if (!names.length) return html;
+        const myName = escapeHTML(((window.allUsers || []).find(u => nintKey(u.n_int) === nintKey(currentUserNint)) || {}).abv_name || '');
+        const rx = new RegExp(`@(${names.map(escRx).join('|')})(?![\\wÀ-ÿ])`, 'g');
+        return html.replace(rx, (all, nm) => `<span class="mention${nm === myName ? ' me' : ''}">@${nm}</span>`);
+      }
+      function mentionQuery() {
+        const ta = document.getElementById("chat-input");
+        if (!ta || !(currentChat === 'geral' || isGroupRef(currentChat))) return null;
+        const pos = ta.selectionStart ?? ta.value.length;
+        const m = ta.value.slice(0, pos).match(/(^|\s)@([^\s@]{0,30})$/);
+        return m ? {q: m[2], start: pos - m[2].length - 1, end: pos} : null;
+      }
+      function hideMentionBox() { const b = document.getElementById('mention-box'); if (b) b.style.display = 'none'; }
+      function showMentionBox() {
+        const box = document.getElementById('mention-box'), mq = mentionQuery();
+        if (!box || !mq) return hideMentionBox();
+        const q = mq.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const rows = mentionCandidates().filter(c => !q || `${c.name} ${c.nint}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)).slice(0, 30);
+        if (!rows.length) return hideMentionBox();
+        box.innerHTML = rows.map(c => `<div class="mb-it" data-n="${escapeHTML(c.nint)}"><span class="material-icons" style="font-size:20px;opacity:.6">alternate_email</span>${escapeHTML(c.name)}<small>${escapeHTML(c.nint)}</small></div>`).join('');
+        const bar = document.querySelector('.chat-input-bar');
+        const r = bar ? bar.getBoundingClientRect() : {top: window.innerHeight - 80};
+        box.style.bottom = `${Math.max(10, window.innerHeight - r.top + 6)}px`;
+        box.style.display = 'block';
+        box.querySelectorAll('.mb-it').forEach(it => it.addEventListener('mousedown', e => e.preventDefault()));
+        box.querySelectorAll('.mb-it').forEach(it => it.addEventListener('click', () => {
+          const ta = document.getElementById("chat-input"), cur = mentionQuery();
+          if (!ta || !cur) return hideMentionBox();
+          const name = chatNameOf(it.dataset.n);
+          ta.value = ta.value.slice(0, cur.start) + `@${name} ` + ta.value.slice(cur.end);
+          const caret = cur.start + name.length + 2;
+          ta.setSelectionRange(caret, caret);
+          if (!pendingMentions.some(x => nintKey(x.nint) === nintKey(it.dataset.n))) pendingMentions.push({nint: it.dataset.n, name});
+          hideMentionBox();
+          ta.focus();
+          ta.dispatchEvent(new Event('input'));
+        }));
+      }
+      /* menções que ficaram no texto (para notificar mesmo com o grupo silenciado) */
+      function takeMentions(text) {
+        const out = pendingMentions.filter(x => String(text || '').includes(`@${x.name}`)).map(x => String(x.nint));
+        pendingMentions = [];
+        return out;
+      }
+      /* ===================== MENSAGEM FIXADA (SQL 109) ===================== */
+      let pinnedMsgId = null;
+      const AI_NOTICE = "ATENÇÃO! Este chat é supervisionado por IA. Qualquer mensagem que viole normas éticas será imediatamente bloqueada.";
+      function msgInCurrentChat(msg) {
+        const r = String(msg.recipient_nint || ''), n = String(msg.n_int || '');
+        if (currentChat === 'geral' || isGroupRef(currentChat)) return r === String(currentChat);
+        return (nintKey(n) === nintKey(currentUserNint) && nintKey(r) === nintKey(currentChat)) || (nintKey(n) === nintKey(currentChat) && nintKey(r) === nintKey(currentUserNint));
+      }
+      function pinPreview(m) {
+        if (!m) return '';
+        const t = m.message_type === 'poll' ? `📊 ${(m.payload && m.payload.question) || m.message || 'Sondagem'}` : m.message_type === 'image' ? '📷 Foto' : m.message_type === 'audio' ? '🎤 Áudio' : m.message_type === 'file' ? `📎 ${m.file_name || 'Ficheiro'}` : m.message_type === 'inem' ? '🚨 Saída INEM' : (m.message || '');
+        return `${m.abv_name ? m.abv_name + ': ' : ''}${t}`;
+      }
+      async function refreshPinned() {
+        const ref = currentChat, el = document.getElementById("pinned-message"), txt = document.getElementById("pinned-text-content");
+        if (!el || !txt || !ref || ref === 'null') return;
+        let pin = null;
+        try {
+          const {data} = await histQuery(ref).not('pinned_at', 'is', null).is('deleted_at', null).order('pinned_at', {ascending: false}).limit(1);
+          pin = (data || [])[0] || null;
+        } catch (_) {}
+        if (currentChat !== ref) return;
+        pinnedMsgId = pin ? pin.id : null;
+        el.classList.toggle('pin-msg', !!pin);
+        if (pin) {
+          txt.textContent = pinPreview(pin);
+          el.style.display = 'flex';
+          el.onclick = (e) => { if (e.target.closest('.pin-x')) return; scrollToMessage(pin.id); };
+          if (!el.querySelector('.pin-x')) el.insertAdjacentHTML('beforeend', '<button type="button" class="pin-x" title="Desafixar" onclick="event.stopPropagation(); unpinCurrent()"><span class="material-icons" style="font-size:18px">close</span></button>');
+        } else {
+          el.querySelector('.pin-x')?.remove();
+          el.onclick = null;
+          if (ref === 'geral') { txt.textContent = AI_NOTICE; el.style.display = 'flex'; } else el.style.display = 'none';
+        }
+      }
+      async function pinMessage(id, pin) {
+        const {error} = await supabaseClient.rpc('cb360_chat_pin_message', {p_id: Number(id), p_pin: pin, p_as_central: false});
+        if (error) return showSystemWarning('fixar_erro', 'Não foi possível', error.message || 'Erro ao fixar a mensagem.');
+        refreshPinned();
+      }
+      window.unpinCurrent = () => { if (pinnedMsgId) pinMessage(pinnedMsgId, false); };
+      window.actionPin = function () {
+        if (selectedMessages.length !== 1) return;
+        const m = selectedMessages[0];
+        clearSelection();
+        if (!m.id || m.deleted_at) return;
+        pinMessage(m.id, String(pinnedMsgId) !== String(m.id));
+      };
+      /* ===================== SONDAGENS (SQL 109) ===================== */
+      function pollInnerHTML(msg) {
+        const p = msg.payload || {}, opts = Array.isArray(p.options) ? p.options : [], votes = p.votes || {};
+        const me = nintKey(currentUserNint);
+        const mine = new Set(Object.keys(votes).filter(k => nintKey(k) === me).flatMap(k => votes[k] || []));
+        const counts = opts.map((_, i) => Object.values(votes).filter(v => Array.isArray(v) && v.includes(i)).length);
+        const voters = Object.keys(votes).filter(k => (votes[k] || []).length).length;
+        const max = Math.max(1, ...counts);
+        return `<div class="poll-q"><span class="material-icons">poll</span><span>${escapeHTML(p.question || msg.message || 'Sondagem')}</span></div>
+          <div class="poll-sub">${p.multi ? 'Escolha uma ou mais opções' : 'Escolha uma opção'}</div>
+          ${opts.map((o, i) => `<button type="button" class="poll-opt${mine.has(i) ? ' mine' : ''}" onclick="event.stopPropagation(); votePoll(${Number(msg.id)}, ${i})">
+              <span class="pb" style="width:${voters ? Math.round(counts[i] / max * 100) : 0}%"></span>
+              <span class="material-icons pk">${mine.has(i) ? (p.multi ? 'check_box' : 'radio_button_checked') : (p.multi ? 'check_box_outline_blank' : 'radio_button_unchecked')}</span>
+              <span class="pt">${escapeHTML(o)}</span><span class="pc">${counts[i]}</span></button>`).join('')}
+          <div class="poll-total">${voters} ${voters === 1 ? 'pessoa votou' : 'pessoas votaram'}</div>`;
+      }
+      window.cbPolls = window.cbPolls || {};
+      function refreshPollEl(msg) {
+        window.cbPolls[msg.id] = msg;
+        document.querySelectorAll(`.poll-card[data-poll-id="${msg.id}"]`).forEach(el => { el.innerHTML = pollInnerHTML(msg); });
+      }
+      window.votePoll = async function (id, idx) {
+        if (selectedMessages.length) return;
+        const msg = window.cbPolls[id];
+        if (!msg) return;
+        const p = msg.payload || {}, me = nintKey(currentUserNint);
+        const key = Object.keys(p.votes || {}).find(k => nintKey(k) === me);
+        const cur = new Set(key ? p.votes[key] : []);
+        let next;
+        if (p.multi) { if (cur.has(idx)) cur.delete(idx); else cur.add(idx); next = [...cur]; }
+        else next = cur.has(idx) ? [] : [idx];
+        const {data, error} = await supabaseClient.rpc('cb360_chat_poll_vote', {p_id: Number(id), p_options: next, p_as_central: false});
+        if (error) return showSystemWarning('sondagem_erro', 'Não foi possível votar', error.message || 'Erro ao votar.');
+        msg.payload = {...p, votes: data || {}};
+        refreshPollEl(msg);
+      };
+      function pollAddOption(v = '') {
+        const box = document.getElementById('poll-options');
+        if (box.children.length >= 12) return;
+        const row = document.createElement('div');
+        row.className = 'poll-opt-row';
+        row.innerHTML = `<input type="text" maxlength="100" placeholder="Opção ${box.children.length + 1}" value="${escapeHTML(v)}"><button type="button" title="Tirar"><span class="material-icons">close</span></button>`;
+        row.querySelector('button').onclick = () => { if (box.children.length > 2) row.remove(); };
+        box.appendChild(row);
+      }
+      function openPollEditor() {
+        document.getElementById('poll-question').value = '';
+        document.getElementById('poll-multi').checked = false;
+        document.getElementById('poll-options').innerHTML = '';
+        pollAddOption(); pollAddOption();
+        document.getElementById('poll-overlay').style.display = 'flex';
+        setTimeout(() => document.getElementById('poll-question').focus(), 50);
+      }
+      async function sendPoll() {
+        const q = document.getElementById('poll-question').value.trim();
+        const options = [...document.querySelectorAll('#poll-options input')].map(i => i.value.trim()).filter(Boolean);
+        if (!q) return showSystemWarning('sondagem', 'Pergunta em falta', 'Escreva a pergunta da sondagem.');
+        if (options.length < 2) return showSystemWarning('sondagem', 'Opções em falta', 'Escreva pelo menos duas opções.');
+        const btn = document.getElementById('poll-send');
+        btn.disabled = true;
+        const currentCorp = localStorage.getItem("currentCorpOperNr");
+        const senderName = await fetchUserName();
+        const row = {n_int: currentUserNint, recipient_nint: String(currentChat), corp_oper_nr: currentCorp, abv_name: senderName, message_type: 'poll', message: q,
+                     payload: {question: q, options, multi: document.getElementById('poll-multi').checked, votes: {}}};
+        const {data: inserted, error} = await supabaseClient.from('chat_messages').insert([row])
+          .select('*, chat_message_reads(count), reply_to_message:reply_to_message_id(id, message, abv_name)').single();
+        btn.disabled = false;
+        if (error) return showSystemWarning('sondagem_erro', 'Não foi possível enviar', error.message || 'Erro ao enviar a sondagem.');
+        document.getElementById('poll-overlay').style.display = 'none';
+        if (inserted) { addMessageToDOM(inserted, currentChat); scrollToBottom(); }
+        fetch('https://cb-360-app.vercel.app/api/sendPush', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({recipient_nint: String(currentChat), corp_nr: currentCorp, sender_name: senderName, message_text: `📊 Sondagem: ${q}`, sender_nint: currentUserNint})
+        }).catch(err => console.error("Erro no push:", err));
+      }
+      document.getElementById('poll-add')?.addEventListener('click', () => pollAddOption());
+      document.getElementById('poll-cancel')?.addEventListener('click', () => { document.getElementById('poll-overlay').style.display = 'none'; });
+      document.getElementById('poll-send')?.addEventListener('click', sendPoll);
+      /* ===================== CONVERSAS FIXADAS / ARQUIVADAS (só neste telemóvel) ===================== */
+      const convKey = k => `cb360_chat_${k}_${localStorage.getItem("currentCorpOperNr")}_${currentUserNint}`;
+      const convGet = k => { try { return JSON.parse(localStorage.getItem(convKey(k)) || '[]').map(String); } catch (_) { return []; } };
+      const convSet = (k, v) => { try { localStorage.setItem(convKey(k), JSON.stringify(v)); } catch (_) {} };
+      let showArchived = false;
+      function toggleConv(kind, ref) {
+        ref = String(ref);
+        const list = convGet(kind), i = list.indexOf(ref);
+        if (i >= 0) list.splice(i, 1); else list.push(ref);
+        convSet(kind, list);
+        if (kind === 'archived' && i < 0) convSet('pinned', convGet('pinned').filter(x => x !== ref));   /* arquivar desafixa */
+        loadContacts().then(() => applyPresenceState && applyPresenceState());
+      }
+      function applyPinArchive(listEl) {
+        const pinned = convGet('pinned'), archived = convGet('archived');
+        listEl.querySelector('.archived-row')?.remove();
+        const top = listEl.querySelector('.new-group-row');
+        [...pinned].reverse().forEach(ref => {
+          const el = listEl.querySelector(`.contact[data-nint="${CSS.escape(ref)}"]:not(.community-sub)`);
+          if (!el) return;
+          if (top) top.after(el); else listEl.insertBefore(el, listEl.firstChild);
+          const right = el.querySelector('.contact-right');
+          if (right && !right.querySelector('.pin-ico')) right.insertAdjacentHTML('afterbegin', '<span class="material-icons pin-ico">push_pin</span>');
+        });
+        let n = 0;
+        archived.forEach(ref => {
+          const el = listEl.querySelector(`.contact[data-nint="${CSS.escape(ref)}"]:not(.community-sub)`);
+          if (!el) return;
+          n++;
+          el.classList.toggle('archived-hidden', !showArchived);
+        });
+        if (n) {
+          const row = document.createElement('div');
+          row.className = 'archived-row';
+          row.innerHTML = `<span class="material-icons">${showArchived ? 'unarchive' : 'archive'}</span>${showArchived ? 'Esconder arquivadas' : `Arquivadas (${n})`}`;
+          row.onclick = () => { showArchived = !showArchived; applyPinArchive(listEl); };
+          listEl.appendChild(row);
+        }
+      }
       /* ---------- editor de comunidade (SQL 106) ---------- */
       let comEditing = null, comGroups = new Set(), comAdmins = new Set();
       function openCommunityEditor(id = null) {
@@ -32431,6 +32712,7 @@
         blockedSetCache = blockedSet;
         mutedSetCache = mutedSet;
         muteGeralCache = muteGeral;
+        applyPinArchive(listEl);
       }
       function renderContactStatus(nint, {
         blocked,
@@ -32565,6 +32847,11 @@
         if (emojiBox) emojiBox.style.display = 'none';
         if (typeof closeChatBatchViewer === 'function') closeChatBatchViewer();
         histState.ref = null;
+        hideMentionBox();
+        pendingMentions = [];
+        pinnedMsgId = null;
+        const ac = document.getElementById('attach-choice');
+        if (ac) ac.style.display = 'none';
         inputMensage.value = "";
         inputMensage.dispatchEvent(new Event('input'));
         document.getElementById("pinned-message").style.display = 'none';
@@ -32679,6 +32966,7 @@
           }
         }
         registerBatchMessage(msg, chatRef);
+        if (msg.message_type === 'poll' && msg.id) window.cbPolls[msg.id] = msg;
         if (!currentChat || currentChat !== String(chatRef)) return;
         const messagesEl = document.getElementById("messages");
         if (!messagesEl) return;
@@ -32824,8 +33112,12 @@
               finalContentHTML = inemCardHTML(msg);
               break;
             }
+            case "poll": {
+              finalContentHTML = `<div class="poll-card" data-poll-id="${Number(msg.id) || ''}">${pollInnerHTML(msg)}</div>`;
+              break;
+            }
             default:
-              finalContentHTML = escapeHTML(msg.message || "");
+              finalContentHTML = highlightMentions(escapeHTML(msg.message || ""));
               break;
           }
         }
@@ -33365,6 +33657,7 @@
           inputMensage.dispatchEvent(new Event('input'));
         }
         await loadMessages(currentChat);
+        refreshPinned();
         if (isGroupRef(currentChat) && window.cbRenderGroupTyping) window.cbRenderGroupTyping(currentChat);
       }
       /* ================ SAÍDAS INEM: NOME PARA A MARCA DE ÁGUA ================ */
@@ -33622,6 +33915,8 @@
           }
         }
         const senderName = await fetchUserName();
+        const sentMentions = audioUrl ? [] : takeMentions(text);   /* @menções: notificados mesmo com o grupo silenciado */
+        hideMentionBox();
         const messageData = {n_int: currentUserNint, recipient_nint: currentChat, corp_oper_nr: currentCorp, abv_name: senderName, message: text, file_url: audioUrl, message_type: audioUrl ? 'audio' : 'text'};
         if (currentReplyToMessage) {
           messageData.reply_to_message_id = currentReplyToMessage.id;
@@ -33661,7 +33956,7 @@
               headers: {
                 'Content-Type': 'application/json'
               },
-              body: JSON.stringify({recipient_nint: String(currentChat), corp_nr: currentCorp, sender_name: senderName, message_text: pushText, sender_nint: currentUserNint})
+              body: JSON.stringify({recipient_nint: String(currentChat), corp_nr: currentCorp, sender_name: senderName, message_text: pushText, sender_nint: currentUserNint, mentions: sentMentions})
             }).catch(err => console.error("Erro no push:", err));
           }
           cancelReply();
@@ -34185,6 +34480,8 @@
             filter: `corp_oper_nr=eq.${currentCorp}`
           }, payload => {
             const msg = payload.new;
+            if (msg.message_type === 'poll' && msg.payload) refreshPollEl(msg);   /* votos de outros */
+            if (currentChat && currentChat !== 'null' && msgInCurrentChat(msg) && (msg.pinned_at || String(msg.id) === String(pinnedMsgId))) refreshPinned();
             if (msg.message_type === 'inem' && msg.ack_at) inemAckDone(msg.id, msg.ack_at);   /* confirmado noutro aparelho */
             if (msg.is_forwarded) document.querySelectorAll(`.message[data-message-id="${msg.id}"]`).forEach(el => el.classList.add('is-forwarded'));   /* a Central marca depois de enviar (SQL 103) */
             if (msg.deleted_at) {
@@ -34409,17 +34706,35 @@
           clearTimeout(typingTimer);
           typingTimer = setTimeout(window.cbStopTyping, 3000);
         });
-        document.getElementById("chat-send-btn").onclick = () => sendMessage();      
+        document.getElementById("chat-send-btn").onclick = () => sendMessage();
+        inputEl.addEventListener('input', () => showMentionBox());
+        inputEl.addEventListener('click', () => showMentionBox());
+        inputEl.addEventListener('blur', () => setTimeout(hideMentionBox, 150));
         inputEl.addEventListener('focus', () => {
           if (!isSharedRef(currentChat)) sendReadReceipt(currentChat);
         });
         const attachmentBtn = document.getElementById('attachment-btn');
         const docInput = document.getElementById('doc-file-input');
         if (attachmentBtn && docInput) {
+          /* clip: escolher entre ficheiro/vídeo e sondagem */
+          const choice = document.getElementById('attach-choice');
           attachmentBtn.onclick = (e) => {
             e.preventDefault();
-            docInput.click();
+            e.stopPropagation();
+            if (!choice) return docInput.click();
+            if (choice.style.display === 'block') { choice.style.display = 'none'; return; }
+            const r = attachmentBtn.getBoundingClientRect();
+            choice.style.display = 'block';
+            choice.style.left = `${Math.max(10, Math.min(window.innerWidth - choice.offsetWidth - 10, r.right - choice.offsetWidth))}px`;
+            choice.style.bottom = `${window.innerHeight - r.top + 8}px`;
           };
+          choice?.addEventListener('click', (e) => {
+            const b = e.target.closest('button[data-k]');
+            if (!b) return;
+            choice.style.display = 'none';
+            if (b.dataset.k === 'poll') openPollEditor(); else docInput.click();
+          });
+          document.addEventListener('click', (e) => { if (choice && choice.style.display === 'block' && !choice.contains(e.target) && e.target !== attachmentBtn) choice.style.display = 'none'; });
           docInput.onchange = (e) => {
             const files = Array.from(e.target.files || []);
             if (!files.length) return;
@@ -34892,6 +35207,14 @@
         comEditBtn.style.display = 'none';
         comLeaveBtn.style.display = 'none';
         const com = (window.cbComms || []).find(c => c.announce_ref === String(contactNint));
+        const pinBtn = document.getElementById('contact-menu-pin'), archBtn = document.getElementById('contact-menu-archive');
+        if (pinBtn && archBtn) {
+          const isPin = convGet('pinned').includes(String(contactNint)), isArch = convGet('archived').includes(String(contactNint));
+          pinBtn.innerHTML = `<span class="material-icons">push_pin</span>${isPin ? 'Desafixar conversa' : 'Fixar conversa'}`;
+          archBtn.innerHTML = `<span class="material-icons">${isArch ? 'unarchive' : 'archive'}</span>${isArch ? 'Desarquivar conversa' : 'Arquivar conversa'}`;
+          pinBtn.onclick = () => { closeContactMenu(); toggleConv('pinned', contactNint); };
+          archBtn.onclick = () => { closeContactMenu(); toggleConv('archived', contactNint); };
+        }
         if (String(contactNint) === 'geral' || isGroupRef(contactNint)) {
           document.getElementById('contact-menu-overlay').style.display = 'flex';
           blockBtn.style.display = 'none';
@@ -35675,7 +35998,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.91 - 2026-12-10 - Chat: histórico aos poucos, deslizar para responder, velocidade do áudio, vídeos e PDF dentro da app; barras fecham ao voltar';
+  window.CB360_BUILD='v22.92 - 2026-12-10 - Chat: fixar mensagens, menções @, sondagens, fixar e arquivar conversas';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
