@@ -30474,18 +30474,36 @@
       #attach-choice button {display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; padding: 13px 16px; font: inherit; font-size: 15px; color: var(--txt-1, #222); text-align: left;}
       #attach-choice button + button {border-top: 1px solid var(--border, #eee);}
       #attach-choice .material-icons {color: var(--red, #c62828);}
-      .poll-card {min-width: 220px; max-width: 280px;}
-      .poll-q {font-weight: 700; font-size: 15px; margin-bottom: 4px; display: flex; gap: 6px; align-items: flex-start;}
-      .poll-q .material-icons {font-size: 18px; margin-top: 2px;}
-      .poll-sub {font-size: 11.5px; opacity: .7; margin-bottom: 6px;}
-      .poll-opt {position: relative; display: block; width: 100%; text-align: left; border: 1px solid rgba(0,0,0,.12); background: rgba(255,255,255,.55); border-radius: 10px; padding: 8px 44px 8px 34px; margin: 5px 0; font: inherit; font-size: 14px; color: inherit; overflow: hidden; cursor: pointer;}
-      .message.self .poll-opt {background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.3);}
-      .poll-opt .pb {position: absolute; left: 0; top: 0; bottom: 0; background: rgba(76,175,80,.28); z-index: 0; transition: width .25s;}
-      .poll-opt .pt, .poll-opt .pc, .poll-opt .pk {position: relative; z-index: 1;}
-      .poll-opt .pk {position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: 18px;}
-      .poll-opt .pc {position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 700;}
-      .poll-opt.mine {border-color: #43a047;}
+      .poll-card {min-width: 230px; max-width: 290px; white-space: normal; line-height: 1.3;}   /* o balão de texto usa pre-wrap: aqui não, senão as quebras do HTML viram linhas vazias */
+      .poll-q {font-weight: 700; font-size: 15px; margin-bottom: 2px; display: flex; gap: 6px; align-items: flex-start;}
+      .poll-q .material-icons {font-size: 18px; margin-top: 1px;}
+      .poll-sub {font-size: 11.5px; opacity: .7; margin-bottom: 4px;}
+      .poll-opt {display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 0 3px; margin: 0; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;}
+      .poll-row {display: flex; align-items: center; gap: 8px;}
+      .poll-opt .pk {font-size: 20px; width: 20px; overflow: hidden; flex: none; opacity: .75;}
+      .poll-opt.mine .pk {color: #43a047; opacity: 1;}
+      .poll-opt .pt {flex: 1; min-width: 0; font-size: 14px; overflow-wrap: anywhere;}
+      .poll-avs {display: flex; flex: none;}
+      .poll-av {width: 20px; height: 20px; border-radius: 50%; margin-left: -7px; box-shadow: 0 0 0 1.5px var(--bubble-other); background: #8e9aa6; color: #fff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; overflow: hidden;}
+      .message.self .poll-av {box-shadow: 0 0 0 1.5px var(--bubble-self);}
+      .poll-av:first-child {margin-left: 0;}
+      .poll-av img {width: 100%; height: 100%; object-fit: cover; display: block;}
+      .poll-opt .pc {flex: none; min-width: 12px; text-align: right; font-size: 12.5px; font-weight: 600;}
+      .poll-track {height: 5px; border-radius: 3px; background: rgba(127,127,127,.25); margin: 5px 0 0 28px; overflow: hidden;}
+      .poll-fill {height: 100%; border-radius: 3px; background: #43a047; transition: width .25s;}
+      .poll-foot {margin-top: 6px; padding-top: 4px; border-top: 1px solid rgba(127,127,127,.25); text-align: center;}
       .poll-total {font-size: 11.5px; opacity: .75; margin-top: 4px;}
+      .poll-see {background: none; border: 0; color: inherit; font: inherit; font-size: 13.5px; font-weight: 700; padding: 6px 0 2px; width: 100%; cursor: pointer;}
+      #poll-votes-overlay .custom-confirm-card {padding: 0; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden;}
+      #poll-votes-overlay .pv-head {display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 15px;}
+      #poll-votes-overlay .pv-head span:nth-child(2) {flex: 1; min-width: 0; overflow-wrap: anywhere;}
+      #poll-votes-overlay .pv-head button {border: 0; background: none; color: var(--txt-2); width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;}
+      #poll-votes-overlay .pv-body {overflow-y: auto; padding: 6px 0 12px;}
+      #poll-votes-overlay .pv-opt {display: flex; justify-content: space-between; gap: 10px; padding: 12px 18px 6px; font-weight: 700; font-size: 14px;}
+      #poll-votes-overlay .pv-opt small {font-weight: 600; color: var(--txt-3); white-space: nowrap;}
+      #poll-votes-overlay .pv-voter {display: flex; align-items: center; gap: 12px; padding: 7px 18px; font-size: 14px;}
+      #poll-votes-overlay .pv-voter .poll-av {width: 34px; height: 34px; margin: 0; font-size: 14px; box-shadow: none;}
+      #poll-votes-overlay .pv-none {padding: 4px 18px 8px; font-size: 13px; color: var(--txt-3);}
       #poll-overlay .grp-card input[type=text] {margin-bottom: 8px;}
       .poll-opt-row {display: flex; gap: 6px; align-items: center;}
       .poll-opt-row input {flex: 1;}
@@ -32306,25 +32324,84 @@
         pinMessage(m.id, String(pinnedMsgId) !== String(m.id));
       };
       /* ===================== SONDAGENS (SQL 109) ===================== */
-      function pollInnerHTML(msg) {
+      /* quem votou: nome e foto a partir dos contactos (fotos guardadas em cache para não as voltar a pedir) */
+      window.cbVoterPhotos = window.cbVoterPhotos || {};
+      function pollVoter(k) {
+        const key = nintKey(k);
+        const u = (window.allUsers || []).find(x => nintKey(x.n_int) === key);
+        return {key, name: key === nintKey(currentUserNint) ? 'Você' : ((u && u.abv_name) || key), photo: u && u.photo_url};
+      }
+      function pollAvatarHTML(k) {
+        const v = pollVoter(k), url = window.cbVoterPhotos[v.key];
+        if (v.photo && url === undefined) pollLoadPhoto(v);
+        const inner = typeof url === 'string' && url ? `<img src="${url}" alt="">` : escapeHTML((v.name || '?').charAt(0).toUpperCase());
+        return `<span class="poll-av" data-nint="${escapeHTML(v.key)}" title="${escapeHTML(v.name)}">${inner}</span>`;
+      }
+      async function pollLoadPhoto(v) {
+        window.cbVoterPhotos[v.key] = null;   /* a carregar */
+        let url = '';
+        try {
+          if (/^https?:\/\//i.test(v.photo)) url = v.photo;
+          else {
+            const res = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/elem-photos/${v.photo}`, {
+              headers: {apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${localStorage.getItem("authToken")}`}
+            });
+            if (res.ok) url = URL.createObjectURL(await res.blob());
+          }
+        } catch (e) {}
+        window.cbVoterPhotos[v.key] = url;
+        if (url) document.querySelectorAll(`.poll-av[data-nint="${v.key}"]`).forEach(el => { el.innerHTML = `<img src="${url}" alt="">`; });
+      }
+      function pollTally(msg) {
         const p = msg.payload || {}, opts = Array.isArray(p.options) ? p.options : [], votes = p.votes || {};
+        const byOpt = opts.map((_, i) => Object.keys(votes).filter(k => Array.isArray(votes[k]) && votes[k].includes(i)));
+        const voters = Object.keys(votes).filter(k => (votes[k] || []).length).length;
+        return {p, opts, votes, byOpt, voters};
+      }
+      function pollInnerHTML(msg) {
+        const {p, opts, votes, byOpt, voters} = pollTally(msg);
         const me = nintKey(currentUserNint);
         const mine = new Set(Object.keys(votes).filter(k => nintKey(k) === me).flatMap(k => votes[k] || []));
-        const counts = opts.map((_, i) => Object.values(votes).filter(v => Array.isArray(v) && v.includes(i)).length);
-        const voters = Object.keys(votes).filter(k => (votes[k] || []).length).length;
-        const max = Math.max(1, ...counts);
-        return `<div class="poll-q"><span class="material-icons">poll</span><span>${escapeHTML(p.question || msg.message || 'Sondagem')}</span></div>
-          <div class="poll-sub">${p.multi ? 'Escolha uma ou mais opções' : 'Escolha uma opção'}</div>
-          ${opts.map((o, i) => `<button type="button" class="poll-opt${mine.has(i) ? ' mine' : ''}" onclick="event.stopPropagation(); votePoll(${Number(msg.id)}, ${i})">
-              <span class="pb" style="width:${voters ? Math.round(counts[i] / max * 100) : 0}%"></span>
-              <span class="material-icons pk">${mine.has(i) ? (p.multi ? 'check_box' : 'radio_button_checked') : (p.multi ? 'check_box_outline_blank' : 'radio_button_unchecked')}</span>
-              <span class="pt">${escapeHTML(o)}</span><span class="pc">${counts[i]}</span></button>`).join('')}
-          <div class="poll-total">${voters} ${voters === 1 ? 'pessoa votou' : 'pessoas votaram'}</div>`;
+        const icon = i => mine.has(i) ? (p.multi ? 'check_box' : 'check_circle') : (p.multi ? 'check_box_outline_blank' : 'radio_button_unchecked');
+        return `<div class="poll-q"><span class="material-icons">poll</span><span>${escapeHTML(p.question || msg.message || 'Sondagem')}</span></div>`
+          + `<div class="poll-sub">${p.multi ? 'Escolha uma ou mais opções' : 'Escolha uma opção'}</div>`
+          + opts.map((o, i) => `<button type="button" class="poll-opt${mine.has(i) ? ' mine' : ''}" onclick="event.stopPropagation(); votePoll(${Number(msg.id)}, ${i})">`
+              + `<div class="poll-row"><span class="material-icons pk">${icon(i)}</span><span class="pt">${escapeHTML(o)}</span>`
+              + `<span class="poll-avs">${byOpt[i].slice(-3).reverse().map(pollAvatarHTML).join('')}</span><span class="pc">${byOpt[i].length}</span></div>`
+              + `<div class="poll-track"><div class="poll-fill" style="width:${voters ? Math.round(byOpt[i].length / voters * 100) : 0}%"></div></div></button>`).join('')
+          + `<div class="poll-foot">${voters ? `<button type="button" class="poll-see" onclick="event.stopPropagation(); showPollVotes(${Number(msg.id)})">Ver votos</button>`
+                                             : `<div class="poll-total">Ainda ninguém votou</div>`}</div>`;
       }
+      window.showPollVotes = function (id) {
+        if (selectedMessages.length) return;
+        const msg = window.cbPolls[id];
+        if (!msg) return;
+        const {p, opts, byOpt, voters} = pollTally(msg);
+        let ov = document.getElementById('poll-votes-overlay');
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'poll-votes-overlay';
+          ov.className = 'custom-confirm-overlay';
+          ov.style.zIndex = '9000';
+          ov.onclick = e => { if (e.target === ov) ov.style.display = 'none'; };
+          document.body.appendChild(ov);
+        }
+        ov.innerHTML = `<div class="custom-confirm-card"><div class="pv-head"><span class="material-icons" style="color:var(--red)">poll</span>`
+          + `<span>${escapeHTML(p.question || msg.message || 'Sondagem')}</span>`
+          + `<button type="button" onclick="document.getElementById('poll-votes-overlay').style.display='none'"><span class="material-icons">close</span></button></div>`
+          + `<div class="pv-body">` + opts.map((o, i) => `<div class="pv-opt"><span>${escapeHTML(o)}</span><small>${byOpt[i].length} ${byOpt[i].length === 1 ? 'voto' : 'votos'}</small></div>`
+              + (byOpt[i].length ? byOpt[i].map(k => `<div class="pv-voter">${pollAvatarHTML(k)}<span>${escapeHTML(pollVoter(k).name)}</span></div>`).join('')
+                                 : `<div class="pv-none">Sem votos</div>`)).join('')
+          + `<div class="pv-none" style="padding-top:12px; text-align:center;">${voters} ${voters === 1 ? 'pessoa votou' : 'pessoas votaram'}</div></div></div>`;
+        ov.dataset.poll = String(id);
+        ov.style.display = 'flex';
+      };
       window.cbPolls = window.cbPolls || {};
       function refreshPollEl(msg) {
         window.cbPolls[msg.id] = msg;
         document.querySelectorAll(`.poll-card[data-poll-id="${msg.id}"]`).forEach(el => { el.innerHTML = pollInnerHTML(msg); });
+        const ov = document.getElementById('poll-votes-overlay');
+        if (ov && ov.style.display === 'flex' && String(ov.dataset.poll) === String(msg.id)) showPollVotes(msg.id);
       }
       window.votePoll = async function (id, idx) {
         if (selectedMessages.length) return;
@@ -36076,7 +36153,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.95 - 2026-12-10 - Chat: barra de resposta/edição sempre logo acima da caixa de escrever (também com o teclado aberto)';
+  window.CB360_BUILD='v22.96 - 2026-12-10 - Chat: sondagens como no WhatsApp (opções compactas, barra de progresso, fotos de quem votou e Ver votos)';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
