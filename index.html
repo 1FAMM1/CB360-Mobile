@@ -30436,6 +30436,21 @@
       .audio-progress-fill::after {content: ''; position: absolute; right: -1px; top: 50%; transform: translateY(-50%); width: 10px; height: 10px; background: #fff; border-radius: 50%; opacity: 0; box-shadow: 0 2px 6px rgba(52, 183, 241, .5), 0 0 0 2px #34b7f1; transition: opacity .2s ease;}
       .audio-progress-bar:hover .audio-progress-fill::after {opacity: 1;}
       .audio-info {display: flex; justify-content: space-between; align-items: center;}
+      /* velocidade do áudio (1x / 1,5x / 2x) */
+      .audio-speed {flex: none; border: 0; border-radius: 999px; padding: 2px 7px; font: 700 11px/1.4 inherit; background: rgba(255,255,255,.25); color: inherit; cursor: pointer; min-width: 34px;}
+      /* deslizar para responder */
+      .message.swiping {transition: none !important;}
+      .message.swipe-back {transition: transform .2s ease;}
+      .swipe-reply-ico {position: absolute; top: 50%; left: -34px; transform: translateY(-50%) scale(.6); opacity: 0; color: var(--txt-3, #888); pointer-events: none; transition: opacity .1s, transform .1s;}
+      .swipe-reply-ico.on {opacity: 1; transform: translateY(-50%) scale(1);}
+      /* histórico aos poucos */
+      .older-loader {text-align: center; font-size: 12px; color: var(--txt-3, #888); padding: 8px 0;}
+      /* vídeo na mensagem */
+      .chat-video {max-width: 230px; max-height: 300px; border-radius: 10px; display: block; margin-bottom: 5px; background: #000;}
+      /* PDF dentro da app */
+      #chat-batch-viewer-pdf {display: none; position: absolute; inset: 56px 0 40px 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 8px; text-align: center;}
+      #chat-batch-viewer-pdf canvas {display: block; width: 100%; max-width: 900px; margin: 0 auto 10px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.4);}
+      #chat-batch-viewer-pdf .pdf-msg {color: #fff; padding: 30px 10px; font-size: 14px;}
       .audio-time {font-size: 11px; font-weight: 600; opacity: .8; color: #fff; letter-spacing: .4px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, .15);}
       .audio-bubble.loading .audio-progress-fill {background: linear-gradient(90deg, rgba(52, 183, 241, .3), rgba(52, 183, 241, .7), rgba(52, 183, 241, .3)); background-size: 200% 100%; animation: shimmer 1.5s ease-in-out infinite;}
       .audio-bubble.dark {background: rgba(20, 20, 25, .85); border-color: rgba(255, 255, 255, .08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 4px 16px rgba(0, 0, 0, .4), 0 2px 4px rgba(0, 0, 0, .3);}
@@ -30867,6 +30882,7 @@
           <a id="chat-batch-file-open" target="_blank" style="margin-top:6px; display:inline-block; text-decoration:none;">Abrir</a>
         </div>
       </div>
+      <div id="chat-batch-viewer-pdf"></div>
       <button id="chat-batch-viewer-next" class="attach-viewer-nav next" type="button">›</button>
       <div id="chat-batch-viewer-count" class="attach-viewer-count"></div>
     </div>
@@ -32543,6 +32559,12 @@
           localStorage.removeItem(`draft_${currentChat}`);
         }
         resetLayout();
+        /* barras da mensagem selecionada, reações, emojis e visualizador não ficam no ecrã ao voltar */
+        clearSelection();
+        const emojiBox = document.getElementById('full-emoji-picker-container');
+        if (emojiBox) emojiBox.style.display = 'none';
+        if (typeof closeChatBatchViewer === 'function') closeChatBatchViewer();
+        histState.ref = null;
         inputMensage.value = "";
         inputMensage.dispatchEvent(new Event('input'));
         document.getElementById("pinned-message").style.display = 'none';
@@ -32774,6 +32796,7 @@
                     </div>
                     <div class="audio-time" id="time-${audioID}">0:00</div>
                  </div>
+                 <button type="button" class="audio-speed" onclick="event.stopPropagation(); cycleAudioSpeed(this)">1x</button>
                  <audio id="${audioID}" src="${msg.file_url}" ontimeupdate="updateProgress('${audioID}')" onended="resetAudioIcon('${audioID}')"></audio>
                 </div>
               `;
@@ -32781,6 +32804,12 @@
             }
             case "file": {
               const fileName = msg.file_name || "";
+              /* vídeos: leitor dentro da mensagem */
+              if (/\.(mp4|m4v|mov|webm|3gp|3gpp|mkv)$/i.test(fileName) && msg.file_url) {
+                finalContentHTML = `<video class="chat-video" controls playsinline preload="metadata" src="${msg.file_url}" onclick="event.stopPropagation()"></video>
+                  ${(msg.message && !msg.message.startsWith("Ficheiro:")) ? `<div class="img-caption">${escapeHTML(msg.message)}</div>` : ""}`;
+                break;
+              }
               const isPdf = fileName.toLowerCase().endsWith(".pdf");
               const batchKey = msg.batch_id || `single-${msg.id}`;
               finalContentHTML = `${msg.preview_url ? `<img src="${msg.preview_url}" class="chat-img" style="max-width:230px; max-height:140px; border-radius:10px; display:block; margin-bottom:6px; object-fit:contain; cursor:pointer;" onclick="openChatBatchViewer('${chatRef}','${batchKey}',0)">` : ""}
@@ -32990,7 +33019,15 @@
         window.chatBatchViewerUrl = null;
         const item = items[window.chatBatchViewerIndex];
         const isImage = item.message_type === "image" || (item.file_url && (item.file_name || "").match(/\.(png|jpe?g|gif|webp)$/i));
-        if (isImage) {
+        const pdfBox = document.getElementById("chat-batch-viewer-pdf");
+        if (pdfBox) { pdfBox.style.display = "none"; pdfBox.innerHTML = ""; }
+        if (!isImage && /\.pdf$/i.test(item.file_name || "") && item.file_url && pdfBox && window.pdfjsLib) {
+          /* PDF: abre dentro da app (pdf.js), página a página */
+          if (imgEl) imgEl.style.display = "none";
+          if (fileCard) fileCard.style.display = "none";
+          pdfBox.style.display = "block";
+          renderChatPdf(item.file_url, pdfBox, `${item.id}`);
+        } else if (isImage) {
           if (fileCard) fileCard.style.display = "none";
           if (imgEl) {
             imgEl.style.display = "block";
@@ -33028,7 +33065,41 @@
         viewer.dataset.chatRef = String(chatRef);
         viewer.dataset.batchId = String(batchId);
       }
+      async function renderChatPdf(url, box, token) {
+        box.dataset.token = token;
+        box.innerHTML = '<div class="pdf-msg">A abrir o PDF…</div>';
+        try {
+          const PUB = '/storage/v1/object/public/cb_files/';
+          const i = url.indexOf(PUB);
+          let r;
+          if (i >= 0) {
+            const tk = sessionStorage.getItem('authToken') || localStorage.getItem('authToken');
+            r = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/cb_files/${url.slice(i + PUB.length).split('?')[0]}`, {headers: {apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${tk}`}});
+          } else r = await fetch(url);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const pdf = await window.pdfjsLib.getDocument({data: new Uint8Array(await r.arrayBuffer())}).promise;
+          if (box.dataset.token !== token) return;
+          box.innerHTML = '';
+          const w = Math.min(box.clientWidth || window.innerWidth, 900);
+          for (let n = 1; n <= pdf.numPages; n++) {
+            const page = await pdf.getPage(n);
+            if (box.dataset.token !== token) return;
+            const v1 = page.getViewport({scale: 1});
+            const scale = (w / v1.width) * Math.min(window.devicePixelRatio || 1, 2);
+            const vp = page.getViewport({scale});
+            const c = document.createElement('canvas');
+            c.width = vp.width; c.height = vp.height;
+            box.appendChild(c);
+            await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+          }
+        } catch (err) {
+          console.error('PDF no chat:', err);
+          if (box.dataset.token === token) box.innerHTML = '<div class="pdf-msg">Não foi possível abrir o PDF.</div>';
+        }
+      }
       function closeChatBatchViewer() {
+        const pdfBox = document.getElementById("chat-batch-viewer-pdf");
+        if (pdfBox) { pdfBox.style.display = "none"; pdfBox.innerHTML = ""; pdfBox.dataset.token = ""; }
         const viewer = document.getElementById("chat-batch-viewer");
         if (viewer) viewer.style.display = "none";
         const imgEl = document.getElementById("chat-batch-viewer-img");
@@ -33094,6 +33165,15 @@
           month: '2-digit',
           year: 'numeric'
         });
+      }
+      /* velocidade do áudio: 1x -> 1,5x -> 2x -> 1x */
+      function cycleAudioSpeed(btn) {
+        const audio = btn.closest('.audio-bubble')?.querySelector('audio');
+        if (!audio) return;
+        const next = {1: 1.5, 1.5: 2, 2: 1}[audio.playbackRate] || 1;
+        audio.playbackRate = next;
+        audio.defaultPlaybackRate = next;
+        btn.textContent = `${String(next).replace('.', ',')}x`;
       }
       async function toggleAudio(id, btn) {
         const audio = document.getElementById(id);
@@ -33335,13 +33415,11 @@
         });
       }
       /* ======================== LOADING MESSAGES (FIXED) ========================= */
-      async function loadMessages(chat = currentChat) {
+      /* ===== HISTÓRICO AOS POUCOS: abre com as últimas HIST_PAGE mensagens; ao chegar ao topo carrega as anteriores ===== */
+      const HIST_PAGE = 50;
+      const histState = {ref: null, oldest: null, hasMore: false, loading: false};
+      function histQuery(chatRef) {
         const currentCorp = localStorage.getItem("currentCorpOperNr");
-        const messagesEl = document.getElementById("messages");
-        const chatRef = chat || 'geral';
-        messagesEl.innerHTML = '';
-        lastDateLabel = "";
-        lastMessageSenderNint = null;
         let query = supabaseClient
           .from('chat_messages')
           .select('*, chat_message_reads(count), reply_to_message:reply_to_message_id(id, message, abv_name)')
@@ -33351,33 +33429,95 @@
         } else {
           query = query.or(`and(n_int.eq.${currentUserNint},recipient_nint.eq.${chatRef}),and(n_int.eq.${chatRef},recipient_nint.eq.${currentUserNint})`);
         }
+        return query;
+      }
+      async function histFilter(list, chatRef) {
+        let out = list || [];
+        if (out.length > 0 && !isSharedRef(chatRef)) {
+          const {data: myBlocks} = await supabaseClient.from('user_blocks').select('blocked_nint')
+            .eq('blocker_nint', currentUserNint).eq('corp_oper_nr', localStorage.getItem("currentCorpOperNr"));
+          if (myBlocks && myBlocks.length > 0) {
+            const blockedList = myBlocks.map(b => b.blocked_nint);
+            out = out.filter(m => !blockedList.includes(String(m.n_int)));
+          }
+        }
+        return out.filter(m => !(m.hidden_for || []).includes(currentUserNint));
+      }
+      async function loadOlderMessages() {
+        const chatRef = histState.ref;
+        if (!chatRef || !histState.hasMore || histState.loading || currentChat !== chatRef) return false;
+        histState.loading = true;
+        const live = document.getElementById("messages");
+        const loader = document.createElement('div');
+        loader.className = 'older-loader';
+        loader.textContent = 'A carregar mensagens anteriores…';
+        live.insertBefore(loader, live.firstChild);
+        try {
+          const {data, error} = await histQuery(chatRef).lt('created_at', histState.oldest).order('created_at', {ascending: false}).limit(HIST_PAGE);
+          if (error) throw error;
+          if (currentChat !== chatRef || histState.ref !== chatRef) return false;
+          const batch = (data || []).reverse();
+          histState.hasMore = (data || []).length === HIST_PAGE;
+          if (batch.length) histState.oldest = batch[0].created_at;
+          const older = await histFilter(batch, chatRef);
+          loader.remove();
+          if (!older.length) return batch.length > 0;
+          /* desenha as anteriores num contentor à parte (com as mesmas regras) e põe-nas por cima, sem a conversa saltar */
+          const saved = {d: lastDateLabel, s: lastMessageSenderNint};
+          const tmp = document.createElement('div');
+          live.id = 'messages-live';
+          tmp.id = 'messages';
+          tmp.style.display = 'none';
+          document.body.appendChild(tmp);
+          lastDateLabel = ""; lastMessageSenderNint = null;
+          try { older.forEach(msg => addMessageToDOM(msg, chatRef)); }
+          finally {
+            tmp.remove(); tmp.id = ''; live.id = 'messages';
+            lastDateLabel = saved.d; lastMessageSenderNint = saved.s;
+          }
+          const lastTmpDiv = [...tmp.querySelectorAll('.date-divider')].pop();
+          const firstLiveDiv = live.querySelector('.date-divider');
+          if (lastTmpDiv && firstLiveDiv && lastTmpDiv.textContent.trim() === firstLiveDiv.textContent.trim()) firstLiveDiv.remove();
+          const prevH = live.scrollHeight, prevTop = live.scrollTop;
+          const frag = document.createDocumentFragment();
+          while (tmp.firstChild) frag.appendChild(tmp.firstChild);
+          live.insertBefore(frag, live.firstChild);
+          live.scrollTop = live.scrollHeight - prevH + prevTop;
+          return true;
+        } catch (err) {
+          console.error('Mensagens anteriores:', err);
+          return false;
+        } finally {
+          loader.remove();
+          histState.loading = false;
+        }
+      }
+      (function bindOlderScroll() {
+        const el = document.getElementById("messages");
+        if (!el) return;
+        el.addEventListener('scroll', () => { if (el.scrollTop < 150) loadOlderMessages(); }, {passive: true});
+      })();
+      async function loadMessages(chat = currentChat) {
+        const messagesEl = document.getElementById("messages");
+        const chatRef = chat || 'geral';
+        messagesEl.innerHTML = '';
+        lastDateLabel = "";
+        lastMessageSenderNint = null;
+        histState.ref = chatRef; histState.oldest = null; histState.hasMore = false; histState.loading = true;
+        const query = histQuery(chatRef);
         try {
           const {
-            data: msgs,
+            data: msgsDesc,
             error
           } = await query.order('created_at', {
-            ascending: true
-          });
+            ascending: false
+          }).limit(HIST_PAGE);
           if (currentChat !== chatRef) return;
           if (error) return console.error(error);
-          let filteredMsgs = msgs || [];
-          if (filteredMsgs.length > 0 && !isSharedRef(chatRef)) {
-            const {
-              data: myBlocks
-            } = await supabaseClient
-              .from('user_blocks')
-              .select('blocked_nint')
-              .eq('blocker_nint', currentUserNint)
-              .eq('corp_oper_nr', currentCorp);
-            if (myBlocks && myBlocks.length > 0) {
-              const blockedList = myBlocks.map(b => b.blocked_nint);
-              filteredMsgs = filteredMsgs.filter(m => !blockedList.includes(String(m.n_int)));
-            }
-          }
-          filteredMsgs = filteredMsgs.filter(m => {
-            const hiddenList = m.hidden_for || [];
-            return !hiddenList.includes(currentUserNint);
-          });
+          const msgs = (msgsDesc || []).reverse();
+          histState.hasMore = (msgsDesc || []).length === HIST_PAGE;
+          histState.oldest = msgs.length ? msgs[0].created_at : null;
+          let filteredMsgs = await histFilter(msgs, chatRef);
           if (!filteredMsgs || filteredMsgs.length === 0) {
             const emptyMsg = document.createElement("div");
             emptyMsg.className = "empty-chat-placeholder";
@@ -33395,6 +33535,8 @@
           }
         } catch (err) {
           console.error(err);
+        } finally {
+          if (histState.ref === chatRef) setTimeout(() => { histState.loading = false; }, 700);   /* depois de descer ao fim */
         }
       }
       /* ====================== MARK MESSAGE AS READ ======================= */
@@ -34414,6 +34556,45 @@
         });
         messageElement.addEventListener('touchend', () => clearTimeout(pressTimer));
         messageElement.addEventListener('touchmove', () => clearTimeout(pressTimer));
+        /* deslizar para a direita = responder (como no WhatsApp) */
+        let sx = 0, sy = 0, dx = 0, swiping = false, locked = false, ico = null;
+        const canSwipe = () => messageData && messageData.id && !messageData.deleted_at && selectedMessages.length === 0;
+        messageElement.addEventListener('touchstart', (e) => {
+          if (!canSwipe()) return;
+          sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; swiping = false; locked = false;
+        }, {passive: true});
+        messageElement.addEventListener('touchmove', (e) => {
+          if (!canSwipe() || locked) return;
+          const mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;
+          if (!swiping) {
+            if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { locked = true; return; }   /* está a fazer scroll */
+            if (mx > 12 && mx > Math.abs(my) * 1.5) {
+              swiping = true;
+              messageElement.classList.add('swiping');
+              if (!ico) { ico = document.createElement('span'); ico.className = 'material-icons swipe-reply-ico'; ico.textContent = 'reply'; messageElement.appendChild(ico); }
+            } else return;
+          }
+          dx = Math.max(0, Math.min(80, mx));
+          messageElement.style.transform = `translateX(${dx}px)`;
+          ico.classList.toggle('on', dx > 55);
+        }, {passive: true});
+        const endSwipe = () => {
+          if (!swiping) return;
+          swiping = false;
+          messageElement.classList.remove('swiping');
+          messageElement.classList.add('swipe-back');
+          messageElement.style.transform = '';
+          setTimeout(() => { messageElement.classList.remove('swipe-back'); if (ico) { ico.remove(); ico = null; } }, 220);
+          if (dx > 55) {
+            clearTimeout(pressTimer);
+            if (navigator.vibrate) navigator.vibrate(20);
+            replyToMessage(messageData.id, messageData.abv_name, messageData.message);
+            document.getElementById("chat-input")?.focus();
+          }
+          dx = 0;
+        };
+        messageElement.addEventListener('touchend', endSwipe);
+        messageElement.addEventListener('touchcancel', endSwipe);
         messageElement.addEventListener('click', (e) => {
           const menu = document.getElementById('reaction-menu');
           if (selectedMessages.length > 0) {
@@ -34614,7 +34795,12 @@
         }
       }
       /* ======================== SCROLL TO MESSAGE ======================== */
-      function scrollToMessage(messageId) {
+      async function scrollToMessage(messageId) {
+        /* mensagem antiga ainda não carregada: vai buscando as anteriores (até 20 páginas) */
+        for (let i = 0; i < 20 && !document.querySelector(`[data-message-id="${messageId}"]`) && histState.hasMore; i++) {
+          while (histState.loading) await new Promise(r => setTimeout(r, 120));
+          if (!(await loadOlderMessages())) break;
+        }
         const msgElement = document.querySelector(`[data-message-id="${messageId}"]`);
         if (msgElement) {
           msgElement.scrollIntoView({
@@ -35489,7 +35675,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.90 - 2026-12-10 - Escalas (profissionais): turnos, horas, cores e grupos da Configuração de Turnos de cada corporação';
+  window.CB360_BUILD='v22.91 - 2026-12-10 - Chat: histórico aos poucos, deslizar para responder, velocidade do áudio, vídeos e PDF dentro da app; barras fecham ao voltar';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
