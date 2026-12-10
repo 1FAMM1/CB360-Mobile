@@ -3820,7 +3820,7 @@
           if (!allowedShifts.length) return [];
           const url =
             `${SUPABASE_URL}/rest/v1/reg_employee_shifts?` +
-            `select=n_int,shift,is_optel,is_eip` +
+            `select=n_int,shift,team,is_optel,is_eip` +
             `&corp_oper_nr=eq.${corpOperNr}` +
             `&day=eq.${day}` +
             `&month=eq.${month}` +
@@ -3844,6 +3844,7 @@
           .replace(/^0+(?=\d)/, "");
           const valueByNInt = {};
           const flagsByNInt = {};
+          const shiftTeamByNInt = {};
           servData.forEach(s => {
             const n = normalizeNInt(s.n_int);
             if (!n) return;
@@ -3855,6 +3856,8 @@
             if (!flagsByNInt[n]) {
               flagsByNInt[n] = {optel: false, eip: false};
             }
+            /* a equipa do elemento NESTA escala (a linha onde está no mês), e não a do cadastro */
+            if (s.team && !shiftTeamByNInt[n]) shiftTeamByNInt[n] = String(s.team).trim().toUpperCase();
             if (s.is_optel === true) {
               flagsByNInt[n].optel = true;
             }
@@ -3912,7 +3915,7 @@
           allElements.forEach(e => {
             const n = normalizeNInt(e.n_int);
             e.serviceValue = valueByNInt[n] || null;
-            e.team = teamByNInt[n] || "";
+            e.team = shiftTeamByNInt[n] || teamByNInt[n] || "";
             e.isOptel = !!(flagsByNInt[n] && flagsByNInt[n].optel);
             e.isEip = !!(flagsByNInt[n] && flagsByNInt[n].eip);
           });
