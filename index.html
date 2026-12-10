@@ -30112,6 +30112,15 @@
       .dark-mode .inem-conf {color: #ff8a80;}
       .inem-conf .material-icons {font-size: 14px;}
       .inem-h {font-weight: 800; font-size: 14.5px; color: #b71c1c; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;}
+      /* botão "Recebido" nas saídas INEM (SQL 102): a Central vê quem confirmou e a que horas */
+      .inem-ack {margin-top: 10px; display: flex; align-items: center; gap: 8px;}
+      .inem-ack-btn {flex: 1; border: 0; border-radius: 10px; padding: 11px 14px; background: #2e7d32; color: #fff; font: inherit; font-size: 14.5px; font-weight: 800; letter-spacing: .3px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(46,125,50,.35);}
+      .inem-ack-btn:active {transform: scale(.98);}
+      .inem-ack-btn[disabled] {opacity: .6;}
+      .inem-ack-btn .material-icons {font-size: 20px;}
+      .inem-ack-done {flex: 1; font-size: 13px; font-weight: 800; color: #2e7d32; display: inline-flex; align-items: center; gap: 5px; padding: 6px 0;}
+      .inem-ack-done .material-icons {font-size: 18px;}
+      .dark-mode .inem-ack-done {color: #81c784;}
       .inem-test {font-size: 10.5px; font-weight: 800; letter-spacing: .4px; padding: 1px 7px; border-radius: 6px; background: #fdecea; color: #b71c1c;}
       .inem-row {display: flex; gap: 8px; font-size: 13.5px; line-height: 1.45;}
       .inem-row b {flex: 0 0 92px; color: var(--txt-3); font-weight: 700; font-size: 12px; padding-top: 1px;}
@@ -32839,8 +32848,39 @@
                row('Nr. CODU', escapeHTML(p.codu || '')) + row('Hora Alerta', escapeHTML(p.hora || '')) + row('Local', escapeHTML(p.local || '')) +
                row('Ponto Ref.', escapeHTML(p.ref || '')) + row('Vítima', escapeHTML(p.vitima || '')) + row('Situação', escapeHTML(p.situacao || '')) +
                row('Triagem', pr) + row('Observações', escapeHTML(p.obs || '')) + row('GPS', gps) +
+               inemAckHTML(msg) +
                `<div class="inem-conf"><span class="material-icons">lock</span>Dados confidenciais — proibida a partilha</div></div>`;
       }
+      /* "Recebido": só no cartão que a Central me enviou a mim */
+      function inemAckHTML(msg) {
+        if (!msg || !msg.id || nintKey(msg.n_int) !== '9999' || nintKey(msg.recipient_nint) !== nintKey(currentUserNint)) return '';
+        if (msg.ack_at) {
+          const hm = new Date(msg.ack_at).toLocaleTimeString('pt-PT', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon'});
+          return `<div class="inem-ack" data-ack-id="${msg.id}"><span class="inem-ack-done"><span class="material-icons">verified</span>Recebido às ${hm}</span></div>`;
+        }
+        return `<div class="inem-ack" data-ack-id="${msg.id}"><button type="button" class="inem-ack-btn" onclick="cbInemAck(event, ${Number(msg.id)}, this)"><span class="material-icons">check_circle</span>RECEBIDO</button></div>`;
+      }
+      function inemAckDone(id, at) {
+        const hm = new Date(at || Date.now()).toLocaleTimeString('pt-PT', {hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon'});
+        document.querySelectorAll(`.inem-ack[data-ack-id="${id}"]`).forEach(el => {
+          el.innerHTML = `<span class="inem-ack-done"><span class="material-icons">verified</span>Recebido às ${hm}</span>`;
+        });
+      }
+      window.cbInemAck = async function (ev, id, btn) {
+        if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+        if (!btn || btn.disabled) return;
+        btn.disabled = true;
+        try {
+          const {data, error} = await supabaseClient.rpc('cb360_chat_inem_ack', {p_id: id});
+          if (error) throw error;
+          if (navigator.vibrate) navigator.vibrate(30);
+          inemAckDone(id, data);
+        } catch (e) {
+          console.error('[INEM] Recebido:', e);
+          btn.disabled = false;
+          if (typeof showToast === 'function') showToast('Não foi possível confirmar. Tente outra vez.'); else alert('Não foi possível confirmar. Tente outra vez.');
+        }
+      };
       async function openChat(n_int, name) {
         const messagesEl = document.getElementById("messages");
         const contactListEl = document.getElementById("contact-list");
@@ -33676,6 +33716,7 @@
             filter: `corp_oper_nr=eq.${currentCorp}`
           }, payload => {
             const msg = payload.new;
+            if (msg.message_type === 'inem' && msg.ack_at) inemAckDone(msg.id, msg.ack_at);   /* confirmado noutro aparelho */
             if (msg.deleted_at) {
               const msgElement = document.querySelector(`[data-message-id="${msg.id}"]`);
               if (msgElement) {
@@ -35111,7 +35152,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.85 - 2026-12-10 - Chat: visto por último deixa de dizer online logo ao sair da app';
+  window.CB360_BUILD='v22.86 - 2026-12-10 - Chat: botão Recebido nas saídas INEM';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
