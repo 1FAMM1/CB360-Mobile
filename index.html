@@ -2493,12 +2493,11 @@
         try {
           const privUrl = `${SUPABASE_URL}/rest/v1/chat_messages?select=id&corp_oper_nr=eq.${corpOperNr}&recipient_nint=eq.${myNInt}&read_at=is.null`;
           const privData = await sbList(privUrl);
-          const geralUrl = `${SUPABASE_URL}/rest/v1/chat_messages?select=id&corp_oper_nr=eq.${corpOperNr}&recipient_nint=eq.geral`;
-          const geralMsgs = await sbList(geralUrl);
-          const readsUrl = `${SUPABASE_URL}/rest/v1/chat_message_reads?select=message_id&corp_oper_nr=eq.${corpOperNr}&n_int=eq.${myNInt}`;
-          const readsData = await sbList(readsUrl);
-          const readSet = new Set(readsData.map(r => r.message_id));
-          const total = privData.length + geralMsgs.filter(m => !readSet.has(m.id)).length;
+          /* Chat Geral e grupos (SQL 93) */
+          const sharedRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cb360_chat_unread_shared`, {
+            method: 'POST', headers: {...getSupabaseHeaders(), 'Content-Type': 'application/json'}, body: JSON.stringify({p_as_central: false})});
+          const shared = sharedRes.ok ? await sharedRes.json() : [];
+          const total = privData.length + (Array.isArray(shared) ? shared.reduce((a, r) => a + (r.unread || 0), 0) : 0);
           badge.textContent = `${total}`;
         } catch (err) {
           console.error('Erro ao atualizar chat badge:', err);
@@ -30094,6 +30093,25 @@
       .dark-mode .inem-h {color: #ff8a80;} .dark-mode .inem-gps {color: #90caf9;}
       .contact-avatar.central {background: linear-gradient(135deg, #c62828, #8e0000); color: #fff;}
       .contact-avatar.central .material-icons {font-size: 22px;}
+      .contact-avatar.group {background: linear-gradient(135deg, #455a64, #263238); color: #fff;}
+      .contact-avatar.group .material-icons {font-size: 22px;}
+      .new-group-row {display: flex; justify-content: flex-end; padding: 0 12px 6px;}
+      .new-group-btn {display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--txt-1); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer;}
+      .new-group-btn .material-icons {font-size: 18px; color: var(--red);}
+      .grp-card {max-height: 86vh; display: flex; flex-direction: column; gap: 10px;}
+      .grp-card h3 {margin: 0; font-size: 17px;}
+      .grp-card input[type="text"] {width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--txt-1); font-size: 15px;}
+      .grp-list {flex: 1; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; min-height: 160px;}
+      .grp-item {display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); cursor: pointer;}
+      .grp-item:last-child {border-bottom: 0;}
+      .grp-item input {width: 18px; height: 18px; accent-color: var(--red);}
+      .grp-item small {color: var(--txt-3); margin-left: auto;}
+      .grp-count {font-size: 12.5px; color: var(--txt-3);}
+      .grp-actions {display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;}
+      .grp-actions button {border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; font-size: 14px; cursor: pointer;}
+      .grp-save {background: var(--red); color: #fff;}
+      .grp-cancel {background: var(--border); color: var(--txt-1);}
+      .grp-del {background: none; color: var(--red); margin-right: auto;}
       .message.self {align-self: flex-end; background: var(--bubble-self); color: var(--bubble-self-txt); margin-right: 10px; border-top-right-radius: 0;}
       .message.other {align-self: flex-start; background: var(--bubble-other); color: var(--bubble-other-txt); margin-left: 10px; border-top-left-radius: 0;}
       .message.self::after, .message.other::after {content: ""; position: absolute; top: 0; width: 0; height: 0; border-bottom: 10px solid transparent;}
@@ -30151,6 +30169,7 @@
       .message.typing-bubble i {width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--txt-2); opacity: .45; animation: cbTypingDot 1.2s infinite ease-in-out;}
       .message.typing-bubble i:nth-child(2) {animation-delay: .2s;}
       .message.typing-bubble i:nth-child(3) {animation-delay: .4s;}
+      .message.typing-bubble .tb-name {font-size: 12px; font-weight: bold; color: var(--red); margin-right: 4px;}
       @keyframes cbTypingDot {0%, 60%, 100% {transform: translateY(0); opacity: .45;} 30% {transform: translateY(-3px); opacity: 1;}}
       .contact .typing-sub {display: none; color: #1fa855; font-style: italic; font-size: 12.5px;}
       .contact.is-typing .typing-sub {display: block;}
@@ -30560,7 +30579,27 @@
           <button id="contact-menu-clear" class="btn-confirm-action" style="color:var(--txt-1);">
             <span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">delete</span>Limpar Conversa
           </button>
+          <button id="contact-menu-group-edit" class="btn-confirm-action" style="color:var(--txt-1); display:none;">
+            <span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">group</span>Editar grupo
+          </button>
+          <button id="contact-menu-group-leave" class="btn-confirm-action" style="color:var(--txt-1); display:none;">
+            <span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">logout</span>Sair do grupo
+          </button>
           <button onclick="closeContactMenu()" class="btn-confirm-cancel">Cancelar</button>
+        </div>
+      </div>
+    </div>
+    <div id="group-editor-overlay" class="custom-confirm-overlay" style="display:none; z-index: 9000;">
+      <div class="custom-confirm-card grp-card">
+        <h3 id="grp-title">Novo grupo</h3>
+        <input type="text" id="grp-name" maxlength="60" placeholder="Nome do grupo" autocomplete="off">
+        <input type="text" id="grp-search" placeholder="Procurar elemento…" autocomplete="off">
+        <div class="grp-count" id="grp-count">0 membros escolhidos</div>
+        <div class="grp-list" id="grp-list"></div>
+        <div class="grp-actions">
+          <button type="button" class="grp-del" id="grp-delete" style="display:none;">Apagar grupo</button>
+          <button type="button" class="grp-cancel" id="grp-cancel">Cancelar</button>
+          <button type="button" class="grp-save" id="grp-save">Guardar</button>
         </div>
       </div>
     </div>
@@ -30912,8 +30951,10 @@
         }
         messages.forEach(msg => {
           const isMyMessage = String(msg.n_int) === String(MyNint);
-          const contactNint = isMyMessage ? msg.recipient_nint : msg.n_int;
-          const displayName = isMyMessage ? 'Tu' : (msg.abv_name || 'Utilizador');
+          const sharedChat = /^g\d+$/.test(String(msg.recipient_nint || '')) || String(msg.recipient_nint) === 'geral';
+          const contactNint = sharedChat ? msg.recipient_nint : (isMyMessage ? msg.recipient_nint : msg.n_int);
+          const groupName = /^g\d+$/.test(String(contactNint)) ? (window.cbGroups?.[String(contactNint)]?.name || 'Grupo') : '';
+          const displayName = (isMyMessage ? 'Tu' : (msg.abv_name || 'Utilizador')) + (groupName ? ` (${groupName})` : '');
           const highlightedText = highlightSearchTerm(msg.message, searchTerm);
           const div = document.createElement('div');
           div.className = 'contact';
@@ -30936,6 +30977,9 @@
             applyActiveFilterStyle(null);
             if (String(contactNint) === 'geral') {
               await openChat('geral', 'Chat Geral');
+            } else if (/^g\d+$/.test(String(contactNint))) {
+              const g = window.cbGroups?.[String(contactNint)];
+              if (g) await openChat(g.ref, g.name);
             } else {
               let user = (window.allUsers || []).find(u => String(u.n_int) === String(contactNint));
               if (!user) {
@@ -30951,7 +30995,7 @@
               }
               if (user) await openChat(user.n_int, user.abv_name);
             }
-            if (String(contactNint) !== 'geral') {
+            if (String(contactNint) !== 'geral' && !/^g\d+$/.test(String(contactNint))) {
               await markChatAsRead(contactNint);
             }
             setTimeout(() => scrollToMessage(msg.id), 350);
@@ -31705,6 +31749,163 @@
       let blockedSetCache = new Set();
       let mutedSetCache = new Set();
       let muteGeralCache = false;
+      /* ======================== GRUPOS DO CHAT ========================
+         Mensagens de grupo: recipient_nint = 'g<id>' (como o Chat Geral usa 'geral').
+         Quem cria e gere: Quadro de Comando (SQL 93). */
+      const isGroupRef = r => /^g\d+$/.test(String(r || ''));
+      const isSharedRef = r => String(r || '') === 'geral' || isGroupRef(r);
+      window.cbGroups = window.cbGroups || {};
+      window.cbCanManageGroups = false;
+      let cbGroupsResolve;
+      window.cbGroupsReady = new Promise(r => { cbGroupsResolve = r; });
+      function chatNameOf(nint) {
+        nint = String(nint || '');
+        if (nint.replace(/^0+/, '') === '9999') return 'Central';
+        const u = (window.allUsers || []).find(x => String(x.n_int) === nint);
+        return u ? u.abv_name : nint;
+      }
+      async function loadGroups() {
+        try {
+          const [{data: groups, error: e1}, {data: canManage, error: e2}] = await Promise.all([
+            supabaseClient.rpc('cb360_chat_groups_mine', {p_as_central: false}),
+            supabaseClient.rpc('cb360_chat_group_can_manage', {p_as_central: false})]);
+          if (e1) console.error('Grupos:', e1);
+          if (e2) console.error('Grupos (gerir):', e2);
+          const map = {};
+          (groups || []).forEach(g => { map[g.ref] = g; });
+          window.cbGroups = map;
+          window.cbCanManageGroups = !!canManage;
+        } catch (err) {
+          console.error('Grupos:', err);
+        }
+        cbGroupsResolve && cbGroupsResolve(true);
+        return window.cbGroups;
+      }
+      function groupMembersLabel(g) {
+        const n = Array.isArray(g.members) ? g.members.length : 0;
+        return `${n} membro${n === 1 ? '' : 's'}`;
+      }
+      function renderGroupContact(listEl, g) {
+        const div = document.createElement('div');
+        div.className = 'contact';
+        div.setAttribute('data-nint', g.ref);
+        div.onclick = () => openChat(g.ref, g.name);
+        let pressTimer;
+        div.addEventListener('touchstart', () => {
+          pressTimer = setTimeout(() => {
+            if (navigator.vibrate) navigator.vibrate(50);
+            openContactMenu(g.ref, g.name);
+          }, 500);
+        }, {passive: true});
+        div.addEventListener('touchend', () => clearTimeout(pressTimer));
+        div.addEventListener('touchmove', () => clearTimeout(pressTimer));
+        div.addEventListener('contextmenu', e => { e.preventDefault(); openContactMenu(g.ref, g.name); });
+        const draft = localStorage.getItem(`draft_${g.ref}`);
+        div.innerHTML = `
+          <div class="contact-avatar group"><span class="material-icons">groups</span></div>
+          <div class="contact-info">
+            <div class="name">${escapeHTML(g.name)}</div>
+            ${draft ? `<div class="draft-preview">Rascunho: ${escapeHTML(draft)}</div>` : `<div class="nint">${groupMembersLabel(g)}</div>`}
+          </div>
+          <div class="contact-right">
+            <div class="unread-slot"></div>
+            <div class="contact-status" id="status-${g.ref}"></div>
+          </div>`;
+        listEl.appendChild(div);
+      }
+      /* ---------- editor de grupo (criar / editar) ---------- */
+      let grpEditing = null, grpSelected = new Set();
+      function grpRenderList() {
+        const list = document.getElementById('grp-list');
+        const q = (document.getElementById('grp-search').value || '').trim().toLowerCase();
+        const people = (window.allUsers || []).filter(u => String(u.n_int) !== String(currentUserNint));
+        const rows = people
+          .map(u => ({nint: String(u.n_int), name: String(u.n_int).replace(/^0+/, '') === '9999' ? 'Central' : u.abv_name}))
+          .filter(x => !q || x.name.toLowerCase().includes(q) || x.nint.includes(q));
+        list.innerHTML = rows.map(x => `
+          <label class="grp-item"><input type="checkbox" data-nint="${escapeHTML(x.nint)}" ${grpSelected.has(x.nint) ? 'checked' : ''}>
+            <span>${escapeHTML(x.name)}</span><small>${x.name === 'Central' ? '' : escapeHTML(x.nint)}</small></label>`).join('')
+          || '<div style="padding:16px; text-align:center; opacity:.6;">Sem resultados.</div>';
+        list.querySelectorAll('input[data-nint]').forEach(cb => cb.addEventListener('change', () => {
+          if (cb.checked) grpSelected.add(cb.dataset.nint); else grpSelected.delete(cb.dataset.nint);
+          grpUpdateCount();
+        }));
+        grpUpdateCount();
+      }
+      function grpUpdateCount() {
+        const n = grpSelected.size;
+        document.getElementById('grp-count').textContent = `${n} membro${n === 1 ? '' : 's'} escolhido${n === 1 ? '' : 's'} (mais tu)`;
+      }
+      function openGroupEditor(ref = null) {
+        const g = ref ? window.cbGroups[ref] : null;
+        grpEditing = g;
+        grpSelected = new Set((g?.members || []).map(String).filter(n => n !== String(currentUserNint)));
+        document.getElementById('grp-title').textContent = g ? 'Editar grupo' : 'Novo grupo';
+        document.getElementById('grp-name').value = g ? g.name : '';
+        document.getElementById('grp-search').value = '';
+        document.getElementById('grp-delete').style.display = g ? 'inline-block' : 'none';
+        grpRenderList();
+        document.getElementById('group-editor-overlay').style.display = 'flex';
+        setTimeout(() => document.getElementById('grp-name').focus(), 50);
+      }
+      function closeGroupEditor() {
+        document.getElementById('group-editor-overlay').style.display = 'none';
+        grpEditing = null;
+      }
+      async function reloadChatList() {
+        await loadContacts();
+        updateUnreadBadges();
+        if (typeof applyPresenceState === 'function') applyPresenceState();
+      }
+      async function saveGroupEditor() {
+        const name = (document.getElementById('grp-name').value || '').trim();
+        if (!name) return showSystemWarning('grupo_nome', 'Nome em falta', 'Escreva o nome do grupo.');
+        if (grpSelected.size === 0) return showSystemWarning('grupo_membros', 'Sem membros', 'Escolha pelo menos um elemento.');
+        const btn = document.getElementById('grp-save');
+        btn.disabled = true;
+        const {data: gid, error} = await supabaseClient.rpc('cb360_chat_group_save', {
+          p_id: grpEditing ? grpEditing.id : null, p_name: name, p_members: Array.from(grpSelected), p_as_central: false});
+        btn.disabled = false;
+        if (error) return showSystemWarning('grupo_erro', 'Não foi possível guardar', error.message || 'Erro ao guardar o grupo.');
+        const wasNew = !grpEditing;
+        closeGroupEditor();
+        await reloadChatList();
+        const ref = 'g' + gid;
+        if (currentChat === ref) {
+          currentChatName = name;
+          document.getElementById('chat-id-info').textContent = `A conversar com: ${name}`;
+        } else if (wasNew) {
+          openChat(ref, name);
+        }
+      }
+      async function deleteGroupEditor() {
+        if (!grpEditing) return;
+        const g = grpEditing;
+        const ok = await confirmCriticalAction(g.name, {button: 'Sim, apagar o grupo',
+          html: `O grupo <strong>${escapeHTML(g.name)}</strong> deixa de aparecer a todos os membros.<br><br><span style="color: #ef4444;">Esta ação NÃO PODE ser desfeita!</span>`});
+        if (!ok) return;
+        const {error} = await supabaseClient.rpc('cb360_chat_group_archive', {p_id: g.id, p_as_central: false});
+        if (error) return showSystemWarning('grupo_erro', 'Não foi possível apagar', error.message || 'Erro ao apagar o grupo.');
+        closeGroupEditor();
+        if (currentChat === g.ref) goBackToMain();
+        await reloadChatList();
+      }
+      async function leaveGroup(ref) {
+        const g = window.cbGroups[ref];
+        if (!g) return;
+        const ok = await confirmCriticalAction(g.name, {button: 'Sim, sair do grupo',
+          html: `Vai sair do grupo <strong>${escapeHTML(g.name)}</strong> e deixa de ver as mensagens.<br><br>Para voltar, alguém do Comando tem de o adicionar outra vez.`});
+        if (!ok) return;
+        const {error} = await supabaseClient.rpc('cb360_chat_group_leave', {p_id: g.id, p_as_central: false});
+        if (error) return showSystemWarning('grupo_erro', 'Não foi possível sair', error.message || 'Erro ao sair do grupo.');
+        closeContactMenu();
+        if (currentChat === ref) goBackToMain();
+        await reloadChatList();
+      }
+      document.getElementById('grp-search')?.addEventListener('input', grpRenderList);
+      document.getElementById('grp-cancel')?.addEventListener('click', closeGroupEditor);
+      document.getElementById('grp-save')?.addEventListener('click', saveGroupEditor);
+      document.getElementById('grp-delete')?.addEventListener('click', deleteGroupEditor);
       async function loadContacts() {
         const corpOperNr = localStorage.getItem("currentCorpOperNr");
         const colors = {'A': '#f44336', 'B': '#e91e63', 'C': '#9c27b0', 'D': '#673ab7', 'E': '#3f51b5', 'F': '#2196f3', 'G': '#03a9f4', 'H': '#00bcd4', 'I': '#009688', 'J': '#4caf50', 'K': '#8bc34a',
@@ -31779,6 +31980,16 @@
             </div>`;
           listEl.appendChild(cdiv);
         }
+        /* grupos (a seguir à Central) e, para o Comando, o botão "Novo grupo" */
+        await loadGroups();
+        if (window.cbCanManageGroups) {
+          const row = document.createElement('div');
+          row.className = 'new-group-row';
+          row.innerHTML = '<button type="button" class="new-group-btn"><span class="material-icons">group_add</span>Novo grupo</button>';
+          row.querySelector('button').onclick = () => openGroupEditor();
+          listEl.insertBefore(row, listEl.firstChild);
+        }
+        Object.values(window.cbGroups).forEach(g => renderGroupContact(listEl, g));
         users.forEach(user => {
           if (String(user.n_int) === currentUserNint) return;
           const contactId = String(user.n_int);
@@ -31832,10 +32043,12 @@
         const contactNints = users
           .filter(u => String(u.n_int) !== currentUserNint)
           .map(u => (u.n_int));
+        const groupRefs = Object.keys(window.cbGroups);
         const {
           blockedSet,
           mutedSet
-        } = await loadBlockMuteSets(contactNints, corpOperNr);
+        } = await loadBlockMuteSets(contactNints.concat(groupRefs), corpOperNr);
+        groupRefs.forEach(ref => renderContactStatus(ref, {blocked: false, muted: mutedSet.has(ref)}));
         const muteGeral = await isGeralMuted(corpOperNr);
         renderContactStatus('geral', {
           blocked: false,
@@ -31922,28 +32135,11 @@
       /* ========================== UPDATE BADGES ========================== */
       async function updateUnreadBadges() {
         const currentCorp = localStorage.getItem("currentCorpOperNr");
-        const {
-          count: totalGeral
-        } = await supabaseClient
-          .from('chat_messages')
-          .select('*', {
-            count: 'exact',
-            head: true
-          })
-          .eq('recipient_nint', 'geral')
-          .eq('corp_oper_nr', currentCorp)
-          .neq('n_int', currentUserNint);
-        const {
-          count: lidasGeral
-        } = await supabaseClient
-          .from('chat_message_reads')
-          .select('*', {
-            count: 'exact',
-            head: true
-          })
-          .eq('n_int', currentUserNint)
-          .eq('corp_oper_nr', currentCorp);
-        const unreadGeral = Math.max(0, (totalGeral || 0) - (lidasGeral || 0));
+        /* Chat Geral e grupos: por ler = mensagens dos outros sem leitura minha (SQL 93) */
+        const sharedCounts = {};
+        const {data: shared, error: eShared} = await supabaseClient.rpc('cb360_chat_unread_shared', {p_as_central: false});
+        if (eShared) console.error('Por ler (Geral/grupos):', eShared);
+        (shared || []).forEach(r => { sharedCounts[r.chat] = r.unread || 0; });
         const {
           data: privData
         } = await supabaseClient
@@ -31960,7 +32156,7 @@
         }
         document.querySelectorAll('.contact').forEach(contactEl => {
           const nint = contactEl.getAttribute('data-nint');
-          let finalCount = (nint === 'geral') ? unreadGeral : (privCounts[nint] || 0);
+          let finalCount = isSharedRef(nint) ? (sharedCounts[nint] || 0) : (privCounts[nint] || 0);
           let badge = contactEl.querySelector('.unread-badge');
           const slot = contactEl.querySelector('.unread-slot');
           if (finalCount > 0) {
@@ -32154,10 +32350,12 @@
         if (isMe) {
           let icon = "done";
           let checkClass = "sent";
-          if (chatRef === "geral") {
+          if (isSharedRef(chatRef)) {
             const numLeituras = (msg.chat_message_reads && msg.chat_message_reads[0]) ? msg.chat_message_reads[0].count : 0;
+            /* grupo: lida por todos os outros membros (a Central conta como membro) */
+            const team = chatRef === "geral" ? totalTeam : ((window.cbGroups[chatRef]?.members || []).length || 0);
             icon = "done_all";
-            checkClass = (numLeituras >= (totalTeam - 1) && totalTeam > 1) ? "read" : "delivered";
+            checkClass = (numLeituras >= (team - 1) && team > 1) ? "read" : "delivered";
             const contador = numLeituras > 0 ? `<span style="font-size:9px; margin-left:2px; opacity:0.8;">${numLeituras}</span>` : "";
             const msgId = msg.id || "temp-" + Date.now();
             checkHTML = `<span id="check-${msgId}" class="material-icons status-checks ${checkClass}">${icon}</span>${contador}`;
@@ -32183,7 +32381,7 @@
         div.dataset.senderNint = msg.n_int;
         const isDeleted = msg.deleted_at !== null && msg.deleted_at !== undefined;
         if (isDeleted) div.classList.add("deleted");
-        const nameHTML = (chatRef === "geral" && !isMe) ? `<div class="msg-sender-name">${msg.abv_name}</div>` : "";
+        const nameHTML = (isSharedRef(chatRef) && !isMe) ? `<div class="msg-sender-name">${escapeHTML(String(msg.n_int).replace(/^0+/, '') === '9999' ? 'Central' : (msg.abv_name || ''))}</div>` : "";
         let replyPreviewHTML = "";
         if (msg.reply_to_message_id && msg.reply_to_message) {
           const replyMsg = msg.reply_to_message;
@@ -32302,7 +32500,7 @@
             bubble.classList.add('is-forwarded');
           }
           bubble.innerHTML = `
-            ${(chatRef === "geral" && !isMe) ? `<div class="msg-sender-name">${escapeHTML(msg.abv_name)}</div>` : ""}
+            ${(isSharedRef(chatRef) && !isMe) ? `<div class="msg-sender-name">${escapeHTML(msg.abv_name)}</div>` : ""}
             <div class="msg-text-content">
               <div class="batch-grid" data-batch-grid="1"></div>
               <div class="batch-caption" style="display:none;"></div>
@@ -32669,6 +32867,8 @@
         if (currentChat === 'geral') {
           await markGeralAsRead();
           updateUnreadBadges();
+        } else if (isGroupRef(currentChat)) {
+          await markGroupAsRead(currentChat);
         } else {
           const badge = document.querySelector(`.contact[data-nint="${n_int}"] .unread-badge`);
           if (badge) badge.remove();
@@ -32698,6 +32898,7 @@
           inputMensage.dispatchEvent(new Event('input'));
         }
         await loadMessages(currentChat);
+        if (isGroupRef(currentChat) && window.cbRenderGroupTyping) window.cbRenderGroupTyping(currentChat);
       }
       /* ================ SAÍDAS INEM: NOME PARA A MARCA DE ÁGUA ================ */
       /* carregado logo ao abrir o chat, para o 1.º cartão já sair com o nome (o desfocado fora da app foi retirado: o Android tira a imagem antes) */
@@ -32730,6 +32931,13 @@
       if (navigator.serviceWorker) {
         navigator.serviceWorker.addEventListener('message', event => {
           if (event.data.type === 'OPEN_CHAT' && event.data.chatNint) {
+            if (isGroupRef(event.data.chatNint)) {
+              window.cbGroupsReady.then(() => {
+                const g = window.cbGroups[String(event.data.chatNint)];
+                if (g) openChat(g.ref, g.name);
+              });
+              return;
+            }
             const contact = (window.allUsers || []).find(u => String(u.n_int) === String(event.data.chatNint));
             if (contact) {
               openChat(contact.n_int, contact.abv_name);
@@ -32751,8 +32959,8 @@
           .from('chat_messages')
           .select('*, chat_message_reads(count), reply_to_message:reply_to_message_id(id, message, abv_name)')
           .eq('corp_oper_nr', currentCorp);
-        if (chatRef === 'geral') {
-          query = query.eq('recipient_nint', 'geral');
+        if (isSharedRef(chatRef)) {
+          query = query.eq('recipient_nint', chatRef);
         } else {
           query = query.or(`and(n_int.eq.${currentUserNint},recipient_nint.eq.${chatRef}),and(n_int.eq.${chatRef},recipient_nint.eq.${currentUserNint})`);
         }
@@ -32766,7 +32974,7 @@
           if (currentChat !== chatRef) return;
           if (error) return console.error(error);
           let filteredMsgs = msgs || [];
-          if (filteredMsgs.length > 0 && chatRef !== 'geral') {
+          if (filteredMsgs.length > 0 && !isSharedRef(chatRef)) {
             const {
               data: myBlocks
             } = await supabaseClient
@@ -32803,6 +33011,11 @@
         }
       }
       /* ====================== MARK MESSAGE AS READ ======================= */
+      async function markGroupAsRead(ref) {
+        const {error} = await supabaseClient.rpc('cb360_chat_shared_mark_read', {p_ref: ref, p_as_central: false});
+        if (error) console.error('Marcar grupo como lido:', error);
+        updateUnreadBadges();
+      }
       async function markGeralAsRead() {
         const currentCorp = localStorage.getItem("currentCorpOperNr");
         const {
@@ -32859,7 +33072,7 @@
           sendBtn.disabled = false;
           return;
         }
-        if (currentChat !== 'geral') {
+        if (!isSharedRef(currentChat)) {
           const {
             data: amIBlocked
           } = await supabaseClient
@@ -32905,7 +33118,7 @@
           }
           const {
             data: isMuted
-          } = await supabaseClient
+          } = isGroupRef(currentChat) ? {data: null} : await supabaseClient
             .from('user_mutes')
             .select('id')
             .eq('muter_nint', currentChat)
@@ -33341,7 +33554,20 @@
               }
             }
             const involved = [msg.n_int, msg.recipient_nint].map(String);
-            if (currentChat === 'geral' && msg.recipient_nint === 'geral') {
+            if (isGroupRef(msg.recipient_nint)) {
+              /* chegou mensagem a um grupo: se é o grupo aberto, mostra e marca como lida */
+              if (currentChat === String(msg.recipient_nint)) {
+                document.getElementById('typing-bubble')?.remove();
+                addMessageToDOM(msg, currentChat);
+                if (String(msg.n_int) !== currentUserNint && document.getElementById("messages")?.style.display !== 'none') {
+                  supabaseClient.from('chat_message_reads').insert({message_id: msg.id, n_int: currentUserNint, read_at: new Date().toISOString(), corp_oper_nr: localStorage.getItem("currentCorpOperNr")})
+                    .then(() => updateUnreadBadges());
+                }
+              } else if (!window.cbGroups[String(msg.recipient_nint)]) {
+                /* fui posto num grupo novo: volta a carregar a lista */
+                reloadChatList();
+              }
+            } else if (currentChat === 'geral' && msg.recipient_nint === 'geral') {
               addMessageToDOM(msg, 'geral');
               if (String(msg.n_int) !== currentUserNint && document.getElementById("messages")?.style.display !== 'none') {
                 const currentCorp = localStorage.getItem("currentCorpOperNr");
@@ -33367,7 +33593,7 @@
                   }
                 });
               }
-            } else if (currentChat !== 'geral' && involved.includes(currentUserNint) && involved.includes(currentChat)) {
+            } else if (!isSharedRef(currentChat) && involved.includes(currentUserNint) && involved.includes(currentChat)) {
               addMessageToDOM(msg, currentChat);
               if (String(msg.recipient_nint) === currentUserNint) {
                 setTimeout(() => sendReadReceipt(currentChat), 100);
@@ -33499,10 +33725,55 @@
             bubble.remove();
           }
         };
+        /* grupos: quem está a escrever em cada grupo; aparece "Fulano a escrever…" na lista e o nome por cima das bolinhas */
+        const groupTypers = new Map();   /* ref -> Map(nint -> timer) */
+        function renderGroupTyping(ref) {
+          const typers = Array.from((groupTypers.get(ref) || new Map()).keys());
+          const names = typers.map(chatNameOf);
+          const label = !names.length ? '' : (names.length === 1 ? `${names[0]} a escrever…` : `${names.slice(0, 2).join(', ')}${names.length > 2 ? ' e outros' : ''} a escrever…`);
+          const contact = document.querySelector(`.contact[data-nint="${CSS.escape(ref)}"]`);
+          if (contact) {
+            let sub = contact.querySelector('.typing-sub');
+            if (!sub) {
+              sub = document.createElement('div');
+              sub.className = 'typing-sub';
+              contact.querySelector('.contact-info')?.appendChild(sub);
+            }
+            sub.textContent = label;
+            contact.classList.toggle('is-typing', !!names.length);
+          }
+          const box = document.getElementById('messages');
+          let bubble = document.getElementById('typing-bubble');
+          if (names.length && currentChat === ref && box) {
+            if (!bubble) {
+              bubble = document.createElement('div');
+              bubble.id = 'typing-bubble';
+              bubble.className = 'message other typing-bubble';
+            }
+            bubble.dataset.nint = ref;
+            bubble.innerHTML = `<span class="tb-name">${escapeHTML(names.join(', '))}</span><i></i><i></i><i></i>`;
+            box.appendChild(bubble);
+            scrollToBottom();
+          } else if (bubble && bubble.dataset.nint === ref) {
+            bubble.remove();
+          }
+        }
+        window.cbShowGroupTyping = function (ref, nint, on) {
+          ref = String(ref || ''); nint = String(nint || '');
+          if (!window.cbGroups[ref] || !nint || nint === String(currentUserNint)) return;
+          if (!groupTypers.has(ref)) groupTypers.set(ref, new Map());
+          const m = groupTypers.get(ref);
+          clearTimeout(m.get(nint));
+          m.delete(nint);
+          if (on) m.set(nint, setTimeout(() => window.cbShowGroupTyping(ref, nint, false), 6000));
+          renderGroupTyping(ref);
+        };
+        window.cbRenderGroupTyping = renderGroupTyping;
         typingChannel.on('broadcast', {
           event: 'typing'
         }, (payload) => {
           const data = payload.payload || {};
+          if (isGroupRef(data.to)) return window.cbShowGroupTyping(data.to, data.nint, !!data.isTyping);
           if (String(data.to || '') !== String(currentUserNint)) return;
           window.cbShowTyping(data.nint, !!data.isTyping);
         }).subscribe();
@@ -33549,7 +33820,7 @@
           if (typingTo) { sendTyping(typingTo, false); typingTo = ''; typingSentAt = 0; }
         };
         inputEl.addEventListener('input', () => {
-          if (!currentChat || currentChat === 'geral') return;
+          if (!currentChat || currentChat === 'geral') return;   /* nos grupos aparece; no Chat Geral não */
           if (!inputEl.value.trim()) return window.cbStopTyping();   /* caixa vazia (apagou ou enviou) */
           if (typingTo && typingTo !== currentChat) window.cbStopTyping();
           if (Date.now() - typingSentAt > 2500) {   /* no máximo um sinal a cada 2,5 s */
@@ -33562,7 +33833,7 @@
         });
         document.getElementById("chat-send-btn").onclick = () => sendMessage();      
         inputEl.addEventListener('focus', () => {
-          if (currentChat !== 'geral') sendReadReceipt(currentChat);
+          if (!isSharedRef(currentChat)) sendReadReceipt(currentChat);
         });
         const attachmentBtn = document.getElementById('attachment-btn');
         const docInput = document.getElementById('doc-file-input');
@@ -33924,7 +34195,7 @@
       }
       /* ======================= SEND READ RECIPIENT ======================= */
       async function sendReadReceipt(toNint) {
-        if (toNint === 'geral' || !toNint) return;
+        if (!toNint || isSharedRef(toNint)) return;
         const currentCorp = localStorage.getItem("currentCorpOperNr");
         const {
           error
@@ -33990,11 +34261,24 @@
           muteBtn.innerHTML = '<span class="material-icons" style="vertical-align: middle; margin-bottom: 4px; margin-right: 8px;">notifications_off</span>Silenciar';
           muteBtn.style.color = 'var(--txt-1)';
         }
-        if (String(contactNint) === 'geral') {
+        const grpEditBtn = document.getElementById('contact-menu-group-edit');
+        const grpLeaveBtn = document.getElementById('contact-menu-group-leave');
+        grpEditBtn.style.display = 'none';
+        grpLeaveBtn.style.display = 'none';
+        if (String(contactNint) === 'geral' || isGroupRef(contactNint)) {
           document.getElementById('contact-menu-overlay').style.display = 'flex';
           blockBtn.style.display = 'none';
           clearBtn.style.display = 'none';
+          muteBtn.style.display = 'block';
           muteBtn.onclick = () => toggleMuteUser();
+          if (isGroupRef(contactNint)) {
+            if (window.cbCanManageGroups) {
+              grpEditBtn.style.display = 'block';
+              grpEditBtn.onclick = () => { const ref = String(contactNint); closeContactMenu(); openGroupEditor(ref); };
+            }
+            grpLeaveBtn.style.display = 'block';
+            grpLeaveBtn.onclick = () => leaveGroup(String(contactNint));
+          }
           return;
         }
         blockBtn.style.display = 'block';
@@ -34263,24 +34547,28 @@
       function closeAlertSystem() {
         document.getElementById('modal-alert-system').style.display = 'none';
       }
-      function confirmCriticalAction(userName) {
+      function confirmCriticalAction(userName, opts = {}) {
         return new Promise((resolve) => {
           const modalSistema = document.getElementById('contact-menu-overlay');
           const criticalModal = document.getElementById('modal-confirm-critical');
           const mensagem = document.getElementById('critical-message');
           const btnEliminar = document.getElementById('btn-confirm-delete');
+          const btnLabel = btnEliminar.textContent;
           if (modalSistema) {
             modalSistema.style.display = 'none';
           }
-          mensagem.innerHTML = `Isto irá eliminar <b>TODA</b> a conversa com <strong>${escapeHTML(userName)}</strong>.<br><br><span style="color: #ef4444;">
+          mensagem.innerHTML = opts.html || `Isto irá eliminar <b>TODA</b> a conversa com <strong>${escapeHTML(userName)}</strong>.<br><br><span style="color: #ef4444;">
                                 Esta ação NÃO PODE ser desfeita!</span>`;
+          if (opts.button) btnEliminar.textContent = opts.button;
           criticalModal.style.display = 'flex';
           btnEliminar.onclick = () => {
             criticalModal.style.display = 'none';
+            btnEliminar.textContent = btnLabel;
             resolve(true);
           };
           window.closeConfirmCritical = () => {
             criticalModal.style.display = 'none';
+            btnEliminar.textContent = btnLabel;
             resolve(false);
           };
           criticalModal.onclick = (e) => {
@@ -34756,7 +35044,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.81 - 2026-12-09 - Conta da Central volta ao layout próprio (a ficha 9999 do chat já não o troca pelo de elemento)';
+  window.CB360_BUILD='v22.82 - 2026-12-09 - Chat: grupos (Comando cria e gere; quem escreve, a escrever, por ler e push por grupo)';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
