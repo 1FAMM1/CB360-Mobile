@@ -30144,6 +30144,20 @@
       .grp-item input {width: 18px; height: 18px; accent-color: var(--red);}
       .grp-item small {color: var(--txt-3); margin-left: auto;}
       .grp-count {font-size: 12.5px; color: var(--txt-3);}
+      /* administradores de grupo e grupos de avisos (SQL 104) */
+      .grp-sw {display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer;}
+      .grp-sw input {width: 18px; height: 18px; accent-color: var(--red); margin-top: 2px; flex: none;}
+      .grp-sw b {display: block; font-size: 14px; color: var(--txt-1);}
+      .grp-sw span {font-size: 12px; color: var(--txt-3);}
+      .grp-adm {border: 1px solid var(--border); background: var(--surface); color: var(--txt-3); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; cursor: pointer; flex: none;}
+      .grp-adm.on {background: #fdecea; border-color: #f1b9b3; color: #c62828;}
+      .grp-adm[hidden] {display: none;}
+      .grp-item small {margin-left: 6px !important;}
+      .grp-item span.grp-nm {flex: 1; min-width: 0;}
+      .grp-tag {display: inline-flex; align-items: center; gap: 2px; font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: #8a6d00; background: #fff3cd; border-radius: 4px; padding: 0 5px; margin-right: 4px;}
+      .grp-tag .material-icons {font-size: 12px;}
+      .grp-readonly {position: fixed; left: 10px; right: 10px; bottom: calc(var(--footer-h) + var(--gap) + var(--safe)); z-index: 10001; display: none; align-items: center; justify-content: center; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--surface); color: var(--txt-3); font-size: 13.5px; font-weight: 600; box-shadow: var(--sh-sm); text-align: center;}
+      .grp-readonly .material-icons {font-size: 18px; color: #8a6d00;}
       .grp-actions {display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;}
       .grp-actions button {border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 600; font-size: 14px; cursor: pointer;}
       .grp-save {background: var(--red); color: #fff;}
@@ -30177,7 +30191,8 @@
       .message.deleted .msg-text-content {color: #888 !important; display: flex; align-items: center; gap: 6px;}
       .deleted-icon {font-size: 16px; opacity: .7;}
       .message.deleted .msg-meta {opacity: .5;}
-      .message.is-forwarded::before {content: "forward"; font-family: "Material Symbols Outlined"; font-size: 16px; opacity: .6; position: absolute; left: -22px; top: 50%; pointer-events: none; transform: translateY(-50%); user-select: none; line-height: 1; direction: ltr;}
+      .message.is-forwarded::before {content: "forward"; font-family: "Material Icons"; font-feature-settings: "liga"; -webkit-font-feature-settings: "liga"; font-size: 16px; opacity: .6; position: absolute; left: -22px; top: 50%; pointer-events: none; transform: translateY(-50%); user-select: none; line-height: 1; direction: ltr;}
+      .message.other.is-forwarded::before {left: auto; right: -22px;}   /* seta de reencaminhada do lado de fora do balão (Material Icons, a letra que a app carrega) */
       .message-edited-tag {font-size: 10px; color: rgba(255, 255, 255, .5); font-style: italic; margin-left: 5px;}
       .message.other .message-edited-tag {color: rgba(0, 0, 0, .4);}
       /* ============================================================
@@ -30529,6 +30544,7 @@
       <div id="messages" class="message-container"></div>
       <div id="typing-status" class="typing-indicator"></div>
     </div>
+    <div class="grp-readonly" id="grp-readonly"><span class="material-icons">campaign</span>Só os administradores podem enviar mensagens neste grupo.</div>
     <div class="chat-input-bar">
       <div class="input-wrapper">
         <button id="emoji-open-btn" type="button"><span class="material-icons">sentiment_satisfied_alt</span></button>
@@ -30630,6 +30646,7 @@
       <div class="custom-confirm-card grp-card">
         <h3 id="grp-title">Novo grupo</h3>
         <input type="text" id="grp-name" maxlength="60" placeholder="Nome do grupo" autocomplete="off">
+        <label class="grp-sw"><input type="checkbox" id="grp-avisos"><div><b>Grupo de avisos</b><span>Só os administradores escrevem; os outros membros leem e reagem.</span></div></label>
         <input type="text" id="grp-search" placeholder="Procurar elemento…" autocomplete="off">
         <div class="grp-count" id="grp-count">0 membros escolhidos</div>
         <div class="grp-list" id="grp-list"></div>
@@ -31843,7 +31860,7 @@
           <div class="contact-avatar group"><span class="material-icons">groups</span></div>
           <div class="contact-info">
             <div class="name">${escapeHTML(g.name)}</div>
-            ${draft ? `<div class="draft-preview">Rascunho: ${escapeHTML(draft)}</div>` : `<div class="nint">${groupMembersLabel(g)}</div>`}
+            ${draft ? `<div class="draft-preview">Rascunho: ${escapeHTML(draft)}</div>` : `<div class="nint">${g.only_admins_write ? '<span class="grp-tag"><span class="material-icons">campaign</span>Avisos</span>' : ''}${groupMembersLabel(g)}</div>`}
           </div>
           <div class="contact-right">
             <div class="unread-slot"></div>
@@ -31852,7 +31869,7 @@
         listEl.appendChild(div);
       }
       /* ---------- editor de grupo (criar / editar) ---------- */
-      let grpEditing = null, grpSelected = new Set();
+      let grpEditing = null, grpSelected = new Set(), grpAdmins = new Set();
       function grpRenderList() {
         const list = document.getElementById('grp-list');
         const q = (document.getElementById('grp-search').value || '').trim().toLowerCase();
@@ -31860,19 +31877,33 @@
         const rows = people
           .map(u => ({nint: String(u.n_int), name: nintKey(u.n_int) === '9999' ? 'Central' : u.abv_name}))
           .filter(x => !q || x.name.toLowerCase().includes(q) || x.nint.includes(q));
+        const isC = x => nintKey(x.nint) === '9999';
         list.innerHTML = rows.map(x => `
           <label class="grp-item"><input type="checkbox" data-nint="${escapeHTML(x.nint)}" ${grpSelected.has(x.nint) ? 'checked' : ''}>
-            <span>${escapeHTML(x.name)}</span><small>${x.name === 'Central' ? '' : escapeHTML(x.nint)}</small></label>`).join('')
+            <span class="grp-nm">${escapeHTML(x.name)}</span>
+            <button type="button" class="grp-adm${isC(x) || grpAdmins.has(x.nint) ? ' on' : ''}" data-adm="${escapeHTML(x.nint)}" ${grpSelected.has(x.nint) ? '' : 'hidden'} ${isC(x) ? 'disabled title="A Central é sempre administradora"' : ''}>Admin</button>
+            <small>${x.name === 'Central' ? '' : escapeHTML(x.nint)}</small></label>`).join('')
           || '<div style="padding:16px; text-align:center; opacity:.6;">Sem resultados.</div>';
         list.querySelectorAll('input[data-nint]').forEach(cb => cb.addEventListener('change', () => {
-          if (cb.checked) grpSelected.add(cb.dataset.nint); else grpSelected.delete(cb.dataset.nint);
+          const b = cb.parentNode.querySelector('.grp-adm');
+          if (cb.checked) grpSelected.add(cb.dataset.nint); else { grpSelected.delete(cb.dataset.nint); grpAdmins.delete(cb.dataset.nint); b?.classList.remove('on'); }
+          if (b) { b.hidden = !cb.checked; if (nintKey(cb.dataset.nint) === '9999') b.classList.add('on'); }
+          grpUpdateCount();
+        }));
+        list.querySelectorAll('.grp-adm').forEach(b => b.addEventListener('click', e => {
+          e.preventDefault(); e.stopPropagation();
+          if (b.disabled) return;
+          const k = b.dataset.adm;
+          if (grpAdmins.has(k)) grpAdmins.delete(k); else grpAdmins.add(k);
+          b.classList.toggle('on', grpAdmins.has(k));
           grpUpdateCount();
         }));
         grpUpdateCount();
       }
       function grpUpdateCount() {
         const n = grpSelected.size;
-        document.getElementById('grp-count').textContent = `${n} membro${n === 1 ? '' : 's'} escolhido${n === 1 ? '' : 's'} (mais tu)`;
+        const a = [...grpAdmins].filter(x => grpSelected.has(x)).length;
+        document.getElementById('grp-count').textContent = `${n} membro${n === 1 ? '' : 's'} escolhido${n === 1 ? '' : 's'} (mais tu) · ${a} administrador${a === 1 ? '' : 'es'} além de ti`;
       }
       function openGroupEditor(ref = null) {
         const g = ref ? window.cbGroups[ref] : null;
@@ -31880,6 +31911,8 @@
         const byKey = {};
         (window.allUsers || []).forEach(u => { byKey[nintKey(u.n_int)] = String(u.n_int); });
         grpSelected = new Set((g?.members || []).map(n => byKey[nintKey(n)] || String(n)).filter(n => nintKey(n) !== nintKey(currentUserNint)));
+        grpAdmins = new Set((g?.admins || []).map(n => byKey[nintKey(n)] || String(n)).filter(n => nintKey(n) !== nintKey(currentUserNint)));
+        document.getElementById('grp-avisos').checked = !!g?.only_admins_write;
         document.getElementById('grp-title').textContent = g ? 'Editar grupo' : 'Novo grupo';
         document.getElementById('grp-name').value = g ? g.name : '';
         document.getElementById('grp-search').value = '';
@@ -31887,6 +31920,14 @@
         grpRenderList();
         document.getElementById('group-editor-overlay').style.display = 'flex';
         setTimeout(() => document.getElementById('grp-name').focus(), 50);
+      }
+      /* grupo de avisos: quem não é administrador lê e reage, mas não escreve (a base de dados também recusa) */
+      function applyGroupWriteLock() {
+        const g = isGroupRef(currentChat) ? (window.cbGroups || {})[currentChat] : null;
+        const locked = !!(g && g.can_write === false);
+        const bar = document.querySelector('.chat-input-bar'), ro = document.getElementById('grp-readonly');
+        if (bar) bar.style.display = locked ? 'none' : 'flex';
+        if (ro) ro.style.display = locked ? 'flex' : 'none';
       }
       function closeGroupEditor() {
         document.getElementById('group-editor-overlay').style.display = 'none';
@@ -31903,8 +31944,12 @@
         if (grpSelected.size === 0) return showSystemWarning('grupo_membros', 'Sem membros', 'Escolha pelo menos um elemento.');
         const btn = document.getElementById('grp-save');
         btn.disabled = true;
+        /* administradores: os escolhidos e eu (se já era, ou se estou a criar o grupo) */
+        const iAmAdmin = !grpEditing || (grpEditing.admins || []).some(n => nintKey(n) === nintKey(currentUserNint));
+        const admins = Array.from(grpAdmins).filter(n => grpSelected.has(n)).concat(iAmAdmin ? [String(currentUserNint)] : []);
         const {data: gid, error} = await supabaseClient.rpc('cb360_chat_group_save', {
-          p_id: grpEditing ? grpEditing.id : null, p_name: name, p_members: Array.from(grpSelected), p_as_central: false});
+          p_id: grpEditing ? grpEditing.id : null, p_name: name, p_members: Array.from(grpSelected), p_as_central: false,
+          p_admins: admins, p_only_admins: document.getElementById('grp-avisos').checked});
         btn.disabled = false;
         if (error) return showSystemWarning('grupo_erro', 'Não foi possível guardar', error.message || 'Erro ao guardar o grupo.');
         const wasNew = !grpEditing;
@@ -31914,6 +31959,7 @@
         if (currentChat === ref) {
           currentChatName = name;
           document.getElementById('chat-id-info').textContent = `A conversar com: ${name}`;
+          applyGroupWriteLock();
         } else if (wasNew) {
           openChat(ref, name);
         }
@@ -31934,7 +31980,7 @@
         const g = window.cbGroups[ref];
         if (!g) return;
         const ok = await confirmCriticalAction(g.name, {button: 'Sim, sair do grupo',
-          html: `Vai sair do grupo <strong>${escapeHTML(g.name)}</strong> e deixa de ver as mensagens.<br><br>Para voltar, alguém do Comando tem de o adicionar outra vez.`});
+          html: `Vai sair do grupo <strong>${escapeHTML(g.name)}</strong> e deixa de ver as mensagens.<br><br>Para voltar, um administrador do grupo tem de o adicionar outra vez.`});
         if (!ok) return;
         const {error} = await supabaseClient.rpc('cb360_chat_group_leave', {p_id: g.id, p_as_central: false});
         if (error) return showSystemWarning('grupo_erro', 'Não foi possível sair', error.message || 'Erro ao sair do grupo.');
@@ -32241,6 +32287,8 @@
         document.getElementById("reply-bar").style.display = 'none';
         const inputBar = document.querySelector(".chat-input-bar");
         if (inputBar) inputBar.style.display = 'none';
+        const grpRo = document.getElementById('grp-readonly');
+        if (grpRo) grpRo.style.display = 'none';
         document.getElementById("search-container").style.display = 'block';
         document.getElementById("contact-list").style.display = 'flex';
         document.getElementById("contact-title").style.display = 'block';
@@ -32953,6 +33001,7 @@
         chatIdInfo.style.display = 'block';
         typingStatusEl.style.display = 'none';
         inputBar.style.display = 'flex';
+        applyGroupWriteLock();
         chatIdInfo.textContent = `A conversar com: ${name}`;
         refreshLastSeen();
         if (currentChat === 'geral') {
@@ -33397,6 +33446,8 @@
           contactTitle.style.display = 'block';
           backBtn.style.display = 'none';
           inputBar.style.display = 'none';
+          const grpRo = document.getElementById('grp-readonly');
+          if (grpRo) grpRo.style.display = 'none';
           chatIdInfo.style.display = 'none';
         }
       }
@@ -34381,7 +34432,7 @@
           muteBtn.style.display = 'block';
           muteBtn.onclick = () => toggleMuteUser();
           if (isGroupRef(contactNint)) {
-            if (window.cbCanManageGroups) {
+            if (window.cbGroups?.[String(contactNint)]?.can_manage) {   /* administrador deste grupo (SQL 104) */
               grpEditBtn.style.display = 'block';
               grpEditBtn.onclick = () => { const ref = String(contactNint); closeContactMenu(); openGroupEditor(ref); };
             }
@@ -35153,7 +35204,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.87 - 2026-12-10 - Chat: seta de reencaminhada também nas mensagens que a Central reencaminha';
+  window.CB360_BUILD='v22.88 - 2026-12-10 - Chat: administradores de grupo e grupos de avisos; seta de reencaminhada corrigida';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
