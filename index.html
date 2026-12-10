@@ -31758,10 +31758,11 @@
       window.cbCanManageGroups = false;
       let cbGroupsResolve;
       window.cbGroupsReady = new Promise(r => { cbGroupsResolve = r; });
+      const nintKey = v => String(v || '').replace(/^0+/, '');   /* n.º sem zeros à esquerda, para comparar */
       function chatNameOf(nint) {
         nint = String(nint || '');
         if (nint.replace(/^0+/, '') === '9999') return 'Central';
-        const u = (window.allUsers || []).find(x => String(x.n_int) === nint);
+        const u = (window.allUsers || []).find(x => nintKey(x.n_int) === nintKey(nint));
         return u ? u.abv_name : nint;
       }
       async function loadGroups() {
@@ -31818,9 +31819,9 @@
       function grpRenderList() {
         const list = document.getElementById('grp-list');
         const q = (document.getElementById('grp-search').value || '').trim().toLowerCase();
-        const people = (window.allUsers || []).filter(u => String(u.n_int) !== String(currentUserNint));
+        const people = (window.allUsers || []).filter(u => nintKey(u.n_int) !== nintKey(currentUserNint));
         const rows = people
-          .map(u => ({nint: String(u.n_int), name: String(u.n_int).replace(/^0+/, '') === '9999' ? 'Central' : u.abv_name}))
+          .map(u => ({nint: String(u.n_int), name: nintKey(u.n_int) === '9999' ? 'Central' : u.abv_name}))
           .filter(x => !q || x.name.toLowerCase().includes(q) || x.nint.includes(q));
         list.innerHTML = rows.map(x => `
           <label class="grp-item"><input type="checkbox" data-nint="${escapeHTML(x.nint)}" ${grpSelected.has(x.nint) ? 'checked' : ''}>
@@ -31839,7 +31840,9 @@
       function openGroupEditor(ref = null) {
         const g = ref ? window.cbGroups[ref] : null;
         grpEditing = g;
-        grpSelected = new Set((g?.members || []).map(String).filter(n => n !== String(currentUserNint)));
+        const byKey = {};
+        (window.allUsers || []).forEach(u => { byKey[nintKey(u.n_int)] = String(u.n_int); });
+        grpSelected = new Set((g?.members || []).map(n => byKey[nintKey(n)] || String(n)).filter(n => nintKey(n) !== nintKey(currentUserNint)));
         document.getElementById('grp-title').textContent = g ? 'Editar grupo' : 'Novo grupo';
         document.getElementById('grp-name').value = g ? g.name : '';
         document.getElementById('grp-search').value = '';
@@ -31918,7 +31921,7 @@
         } = await supabaseClient.from('reg_elems')
           .select('n_int, abv_name, photo_url, elem_state, type_quad')
           .eq('corp_oper_nr', corpOperNr)
-          .eq('elem_state', true)
+          .or('elem_state.eq.true,allow_inactive_access.eq.true')   /* inativos com acesso de exceção também aparecem */
           .order('n_int', {
             ascending: true
           });
@@ -33760,7 +33763,7 @@
         }
         window.cbShowGroupTyping = function (ref, nint, on) {
           ref = String(ref || ''); nint = String(nint || '');
-          if (!window.cbGroups[ref] || !nint || nint === String(currentUserNint)) return;
+          if (!window.cbGroups[ref] || !nint || nintKey(nint) === nintKey(currentUserNint)) return;
           if (!groupTypers.has(ref)) groupTypers.set(ref, new Map());
           const m = groupTypers.get(ref);
           clearTimeout(m.get(nint));
@@ -35044,7 +35047,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.82 - 2026-12-09 - Chat: grupos (Comando cria e gere; quem escreve, a escrever, por ler e push por grupo)';
+  window.CB360_BUILD='v22.83 - 2026-12-10 - Chat: grupos (nº com zeros à esquerda) e elementos inativos com acesso de exceção na lista';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
