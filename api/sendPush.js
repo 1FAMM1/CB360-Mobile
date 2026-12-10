@@ -38,7 +38,27 @@
       const senderName = String(body.sender_name ?? '').slice(0, 80);
       const messageText = String(body.message_text ?? '').slice(0, 500);
       if (!recipient || !messageText) return res.status(400).json({ error: 'Pedido inválido' });
-      if (recipient !== 'geral' && !/^\d{1,6}$/.test(recipient)) return res.status(400).json({ error: 'Destinatário inválido' });    
+      const isGroup = /^g\d{1,12}$/.test(recipient);   /* grupo do chat: 'g' + id */
+      if (recipient !== 'geral' && !isGroup && !/^\d{1,6}$/.test(recipient)) return res.status(400).json({ error: 'Destinatário inválido' });
+      /* grupo: a lista de quem avisar vem do Supabase com o token de quem envia
+         (confirma que é membro; tira quem enviou, a Central e quem silenciou o grupo) */
+      let groupTargets = null, groupName = '';
+      if (isGroup) {
+        try {
+          const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/cb360_chat_group_push_targets`, {
+            method: 'POST',
+            headers: {apikey: process.env.SUPABASE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
+            body: JSON.stringify({p_ref: recipient, p_as_central: String(body.chat_as || '') === 'central'})
+          });
+          if (!r.ok) return res.status(403).json({ error: 'Sem acesso a este grupo' });
+          const rows = await r.json();
+          groupTargets = (rows || []).map(x => parseInt(x.n_int, 10)).filter(n => Number.isFinite(n));
+          groupName = String(rows?.[0]?.group_name || '').slice(0, 60);
+        } catch {
+          return res.status(500).json({ error: 'Erro ao obter os membros do grupo' });
+        }
+        if (!groupTargets.length) return res.status(200).json({ success: true, info: 'Ninguém a avisar no grupo.' });
+      }
       webpush.setVapidDetails(
         'mailto:fmartins.ahbfaro@gmail.com',
         process.env.VAPID_PUBLIC_KEY,
@@ -55,6 +75,8 @@
         const isAviso = String(body.tipo || '') === 'aviso';
         if (recipient === 'geral') {
           if (!isAviso) query = query.neq('n_int', parseInt(senderNint, 10));
+        } else if (isGroup) {
+          query = query.in('n_int', groupTargets);
         } else {
           query = query.eq('n_int', parseInt(recipient, 10));
         }    
@@ -66,12 +88,12 @@
         const pagina = /^[A-Za-z0-9_]{1,40}$/.test(String(body.pagina || '')) ? String(body.pagina) : '';
         /* mensagens enviadas em nome da Central (saídas INEM do WSMS): ao tocar, abre a conversa com a Central (9999), não com o OPTEL */
         const asCentral = String(body.chat_as || '') === 'central';
-        const chatNint = isAviso ? '' : (recipient === 'geral' ? 'geral' : (asCentral ? '9999' : senderNint));
+        const chatNint = isAviso ? '' : (recipient === 'geral' || isGroup ? recipient : (asCentral ? '9999' : senderNint));
         const nid = randomUUID().replace(/-/g, '');
         const payload = JSON.stringify(isAviso
           ? { nid, title: senderName || 'CB360 Mobile', message: messageText, pagina, url: pagina ? `/?abrir=${pagina}` : '/' }
           : { nid,
-              title: recipient === 'geral' ? `Geral: ${senderName}` : senderName,
+              title: recipient === 'geral' ? `Geral: ${senderName}` : (isGroup ? `${groupName || 'Grupo'}: ${asCentral ? 'Central' : senderName}` : senderName),
               message: messageText,
               chatId: chatNint,
               chatNint: chatNint,
