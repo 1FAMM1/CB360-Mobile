@@ -48,7 +48,9 @@
           const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/cb360_chat_group_push_targets`, {
             method: 'POST',
             headers: {apikey: process.env.SUPABASE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
-            body: JSON.stringify({p_ref: recipient, p_as_central: String(body.chat_as || '') === 'central'})
+            /* @menções: quem foi mencionado recebe mesmo com o grupo silenciado (SQL 109) */
+            body: JSON.stringify({p_ref: recipient, p_as_central: String(body.chat_as || '') === 'central',
+                                  p_mentions: Array.isArray(body.mentions) ? body.mentions.map(String).filter(x => /^\d{1,6}$/.test(x)).slice(0, 100) : null})
           });
           if (!r.ok) return res.status(403).json({ error: 'Sem acesso a este grupo' });
           const rows = await r.json();
