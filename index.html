@@ -30178,6 +30178,14 @@
       ============================================================ */
       .main-content {flex: 1; width: 100%; max-width: 700px; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; padding-top: calc(var(--header-h) + 10px); background: var(--bg); transition: background var(--ease);}
       .contact-id-info {padding: 10px 20px; font-size: 20px; font-weight: bold; color: var(--txt-1);}
+      #contact-title {position: relative;}
+      #contacts-add-btn {position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--red); display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: var(--sh-sm, 0 1px 3px rgba(0,0,0,.12)); padding: 0;}
+      #contacts-add-btn[hidden], #contacts-add-menu[hidden] {display: none;}
+      #contacts-add-btn .material-icons {font-size: 24px;}
+      #contacts-add-menu {position: absolute; right: 14px; top: calc(100% - 2px); z-index: 50; min-width: 200px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 6px 0; display: flex; flex-direction: column;}
+      #contacts-add-menu button {display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; color: var(--txt-1); padding: 11px 16px; font-size: 14.5px; font-weight: 600; text-align: left; cursor: pointer;}
+      #contacts-add-menu button .material-icons {font-size: 21px; color: var(--red); width: 22px;}
+      #contacts-add-menu button:active {background: rgba(127,127,127,.12);}
       #contact-list {display: flex; flex-direction: column; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0; margin: 10px 0 50px;} 
       .contact {display: flex; align-items: center; gap: 8px; padding: 8px 14px; margin: 0; background: var(--surface); border-bottom: 1px solid var(--border); color: var(--txt-2); cursor: pointer; transition: background var(--ease), transform .2s;}
       .contact:hover {background: var(--surface-2);}
@@ -30243,7 +30251,6 @@
       .contact-avatar.central .material-icons {font-size: 22px;}
       .contact-avatar.group {background: linear-gradient(135deg, #455a64, #263238); color: #fff;}
       .contact-avatar.group .material-icons {font-size: 22px;}
-      .new-group-row {display: flex; justify-content: flex-end; gap: 6px; padding: 0 12px 6px; flex-wrap: wrap;}
       /* comunidades (SQL 106) */
       .contact-avatar.community {background: linear-gradient(135deg, #c62828, #7f0000); color: #fff; border-radius: 14px;}
       .contact-avatar.community .material-icons {font-size: 22px;}
@@ -30315,7 +30322,8 @@
       .message.deleted .msg-meta {opacity: .5;}
       .message.is-forwarded::before {content: "forward"; font-family: "Material Icons"; font-feature-settings: "liga"; -webkit-font-feature-settings: "liga"; font-size: 16px; opacity: .6; position: absolute; left: -22px; top: 50%; pointer-events: none; transform: translateY(-50%); user-select: none; line-height: 1; direction: ltr;}
       .message.other.is-forwarded::before {left: auto; right: -22px;}   /* seta de reencaminhada do lado de fora do balão (Material Icons, a letra que a app carrega) */
-      .message-edited-tag {font-size: 10px; color: rgba(255, 255, 255, .5); font-style: italic; margin-left: 5px;}
+      .message-edited-tag {font-size: 10px; color: rgba(255, 255, 255, .5); font-style: italic; order: 9; flex-basis: 100%; text-align: right; margin: 1px 0 0; line-height: 1.1;}   /* por baixo das horas */
+      .msg-meta:has(.message-edited-tag) {flex-wrap: wrap; justify-content: flex-end;}
       .message.other .message-edited-tag {color: rgba(0, 0, 0, .4);}
       /* ============================================================
       INPUT / SCROLL
@@ -30683,7 +30691,13 @@
       </div>
     </div>
     <div class="main-content">
-      <div id="contact-title" class="contact-id-info">Contactos</div>
+      <div id="contact-title" class="contact-id-info"><span>Contactos</span>
+        <button type="button" id="contacts-add-btn" title="Novo" hidden><span class="material-icons">add</span></button>
+        <div id="contacts-add-menu" hidden>
+          <button type="button" data-k="grp"><span class="material-icons">group_add</span>Novo grupo</button>
+          <button type="button" data-k="com"><span class="material-icons">diversity_3</span>Nova comunidade</button>
+        </div>
+      </div>
       <div id="search-container" class="search-container">
         <div class="search-box">
           <span class="material-icons search-icon">search</span>
@@ -32486,14 +32500,25 @@
         if (kind === 'archived' && i < 0) convSet('pinned', convGet('pinned').filter(x => x !== ref));   /* arquivar desafixa */
         loadContacts().then(() => applyPresenceState && applyPresenceState());
       }
+      function cbSetupContactsAdd() {
+        const btn = document.getElementById('contacts-add-btn'), menu = document.getElementById('contacts-add-menu');
+        if (!btn || !menu) return;
+        btn.hidden = !window.cbCanManageGroups;
+        menu.hidden = true;
+        if (btn.dataset.ready) return;
+        btn.dataset.ready = '1';
+        btn.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; };
+        menu.querySelector('[data-k="grp"]').onclick = () => { menu.hidden = true; openGroupEditor(); };
+        menu.querySelector('[data-k="com"]').onclick = () => { menu.hidden = true; openCommunityEditor(); };
+        document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn) menu.hidden = true; });
+      }
       function applyPinArchive(listEl) {
         const pinned = convGet('pinned'), archived = convGet('archived');
         listEl.querySelector('.archived-row')?.remove();
-        const top = listEl.querySelector('.new-group-row');
         [...pinned].reverse().forEach(ref => {
           const el = listEl.querySelector(`.contact[data-nint="${CSS.escape(ref)}"]:not(.community-sub)`);
           if (!el) return;
-          if (top) top.after(el); else listEl.insertBefore(el, listEl.firstChild);
+          listEl.insertBefore(el, listEl.firstChild);
           const right = el.querySelector('.contact-right');
           if (right && !right.querySelector('.pin-ico')) right.insertAdjacentHTML('afterbegin', '<span class="material-icons pin-ico">push_pin</span>');
         });
@@ -32740,14 +32765,7 @@
         }
         /* grupos (a seguir à Central) e, para o Comando, o botão "Novo grupo" */
         await loadGroups();
-        if (window.cbCanManageGroups) {
-          const row = document.createElement('div');
-          row.className = 'new-group-row';
-          row.innerHTML = '<button type="button" class="new-group-btn" data-k="com"><span class="material-icons">diversity_3</span>Nova comunidade</button><button type="button" class="new-group-btn" data-k="grp"><span class="material-icons">group_add</span>Novo grupo</button>';
-          row.querySelector('[data-k="grp"]').onclick = () => openGroupEditor();
-          row.querySelector('[data-k="com"]').onclick = () => openCommunityEditor();
-          listEl.insertBefore(row, listEl.firstChild);
-        }
+        cbSetupContactsAdd();   /* "Novo grupo" e "Nova comunidade" no botão + ao lado de Contactos (só para quem gere grupos) */
         /* comunidades: a linha da comunidade abre os avisos; por baixo os grupos dela (os outros esbatidos) */
         (window.cbComms || []).forEach(c => renderCommunityContact(listEl, c));
         Object.values(window.cbGroups).filter(g => !g.community_id && !g.is_announce).forEach(g => renderGroupContact(listEl, g));
@@ -36196,7 +36214,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.97 - 2026-12-10 - Chat: editar mensagem passa a gravar (texto, hora e editada, também em tempo real)';
+  window.CB360_BUILD='v22.98 - 2026-12-10 - Chat: editada por baixo das horas; Novo grupo e Nova comunidade no botao + de Contactos';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
