@@ -30235,6 +30235,44 @@
       .chat-fab .material-icons {font-size: 26px;}
       .chat-fab em {position: absolute; top: -6px; left: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #16a34a; color: #fff; font-style: normal; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;}
       .chat-fab em[hidden] {display: none;}
+      /* menu ⋮ da conversa */
+      .ch-more {flex: none; margin-left: auto; width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; color: var(--txt-2); display: flex; align-items: center; justify-content: center; cursor: pointer;}
+      .ch-more:active {background: rgba(0,0,0,.08);}
+      #chat-more-menu {position: fixed; top: calc(var(--header-h) + 6px); right: 8px; z-index: 10050; min-width: 230px; max-width: calc(100vw - 16px); background: var(--surface); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.28); padding: 6px 0;}
+      #chat-more-menu[hidden], #chat-more-menu [hidden] {display: none;}
+      #chat-more-menu button {display: flex; align-items: center; gap: 14px; width: 100%; border: 0; background: none; padding: 12px 18px; font: 500 15px/1.2 inherit; color: var(--txt-1); text-align: left; cursor: pointer;}
+      #chat-more-menu button:active {background: rgba(0,0,0,.06);}
+      #chat-more-menu .material-icons {font-size: 21px; color: var(--txt-3);}
+      /* pesquisar dentro da conversa */
+      #chat-search-bar {flex-basis: 100%; display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 3px 3px -2px rgba(0,0,0,.14);}
+      #chat-search-bar[hidden] {display: none;}
+      #chat-search-input {flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 20px; padding: 8px 14px; font: 15px inherit; background: var(--bg); color: var(--txt-1); outline: none;}
+      #chat-search-input:focus {border-color: var(--red);}
+      #chat-search-count {flex: none; min-width: 34px; text-align: center; font-size: 12px; color: var(--txt-3);}
+      #chat-search-bar button {flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--txt-2); display: flex; align-items: center; justify-content: center; cursor: pointer;}
+      #chat-search-bar button:disabled {opacity: .35;}
+      /* conteúdos, ligações e documentos / mensagens com estrela */
+      .cs-card {padding: 0; overflow: hidden; width: 92%; max-width: 440px; height: 78vh; display: flex; flex-direction: column;}
+      .cs-card > h3 {margin: 0; padding: 16px 18px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 16px; display: flex; align-items: center; gap: 8px;}
+      .cs-card > h3 .material-icons {color: var(--red); font-size: 22px;}
+      .cs-tabs {display: flex; border-bottom: 1px solid var(--border);}
+      .cs-tabs[hidden] {display: none;}
+      .cs-tabs button {flex: 1; border: 0; border-bottom: 3px solid transparent; background: none; padding: 11px 4px 9px; font: 600 13px inherit; color: var(--txt-2); cursor: pointer;}
+      .cs-tabs button.on {color: var(--red); border-bottom-color: var(--red);}
+      .cs-body {flex: 1; min-height: 0; overflow-y: auto; padding: 8px;}
+      .cs-grid {display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;}
+      .cs-grid > div {position: relative; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: var(--surface-2); cursor: pointer;}
+      .cs-grid img, .cs-grid video {width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none;}
+      .cs-grid .material-icons {position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 34px; text-shadow: 0 1px 4px rgba(0,0,0,.5); pointer-events: none;}
+      .cs-row {display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid var(--border); cursor: pointer;}
+      .cs-row > .material-icons {flex: none; font-size: 26px; color: var(--red);}
+      .cs-row > .material-icons.star {color: #f5b400;}
+      .cs-t {flex: 1; min-width: 0;}
+      .cs-t b {display: block; font-size: 14px; font-weight: 600; color: var(--txt-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      .cs-t small {display: block; margin-top: 2px; font-size: 12px; color: var(--txt-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      .cs-row a {flex: none; padding: 4px; color: var(--txt-2); display: flex;}
+      .cs-empty {padding: 40px 10px; text-align: center; color: var(--txt-3); font-size: 14px;}
+      .cs-close {margin: 0; padding: 14px 22px; text-align: center; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0;}
       .message-container {display: none; flex-direction: column; gap: 0; padding: 15px; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; margin-bottom: 60px; max-height: calc(100dvh - 220px); padding-bottom: calc(var(--footer-h) + 60px + var(--kb) + var(--safe)); transition: max-height .3s ease, margin-bottom .3s ease;}
       .message-container.keyboard-active {scroll-behavior: auto;}
       .pinned-banner {background: rgba(255, 248, 225, .95); border-bottom: 1px solid #ffe082; padding: 10px 15px; display: flex; align-items: flex-start; gap: 10px; font-size: 12px; color: #856404; position: sticky; top: 0; z-index: 10; backdrop-filter: blur(5px); max-height: 100px; overflow-y: auto;}
@@ -30499,10 +30537,10 @@
       #msg-info-overlay .mi-f {border: 0; border-top: 1px solid var(--border); background: var(--surface-2); color: var(--red); font: inherit; font-size: 15px; font-weight: 600; padding: 14px; cursor: pointer;}
       /* áudio como no WhatsApp: play, ondas (as já ouvidas a azul, com a bolinha), tempo, velocidade e a foto de quem enviou com o micro */
       .audio-bubble {display: flex; align-items: center; gap: 8px; width: 270px; max-width: 100%; padding: 2px 0;}
-      .audio-play-btn {width: 34px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: inherit; opacity: .85; -webkit-tap-highlight-color: transparent;}
-      .audio-play-btn .material-icons {font-size: 34px;}
-      .aw-col {flex: none; width: 150px; display: flex; flex-direction: column; gap: 2px;}
-      .aw {position: relative; height: 30px; width: 150px; cursor: pointer;}
+      .audio-play-btn {width: 32px; height: 32px; flex: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: inherit; opacity: .85; -webkit-tap-highlight-color: transparent;}
+      .audio-play-btn .material-icons {font-size: 32px;}
+      .aw-col {flex: none; width: 150px; display: flex; flex-direction: column; gap: 1px; padding-top: 6px;}
+      .aw {position: relative; height: 22px; width: 150px; cursor: pointer;}
       .aw-bars {position: absolute; left: 0; top: 0; height: 100%; width: 150px; display: flex; align-items: center; gap: 2px;}
       .aw-bars i {flex: 1; min-width: 2px; border-radius: 2px; background: currentColor; opacity: .35;}
       .aw-play {position: absolute; left: 0; top: 0; bottom: 0; width: 0; overflow: hidden; transition: width .1s linear;}
@@ -30511,13 +30549,14 @@
       .aw-info {display: flex; justify-content: space-between; align-items: center; font-size: 11px; opacity: .85;}
       .audio-time {font-variant-numeric: tabular-nums;}
       .audio-speed {flex: none; border: 0; border-radius: 999px; padding: 1px 7px; font: 700 11px/1.4 inherit; background: rgba(127,127,127,.25); color: inherit; cursor: pointer; min-width: 32px;}
-      .aw-av {position: relative; flex: none; width: 44px; height: 44px; margin-left: 8px;}
-      .aw-av .poll-av {width: 44px; height: 44px; margin: 0; font-size: 16px; box-shadow: none;}
-      .aw-mic {position: absolute; left: -7px; bottom: -3px; font-size: 19px !important; color: #53bdeb;}
+      .aw-av {position: relative; flex: none; width: 38px; height: 38px; margin-left: 8px;}
+      .aw-av .poll-av {width: 38px; height: 38px; margin: 0; font-size: 16px; box-shadow: none;}
+      .aw-mic {position: absolute; left: -7px; bottom: -3px; font-size: 17px !important; color: #53bdeb;}
+      .message:has(.audio-bubble) .msg-meta {margin-top: 0;}   /* hora logo por baixo, sem a folga dos textos */
       /* menu das conversas (carregar sem largar): lista com ícone à esquerda, como uma folha de opções */
       #contact-menu-overlay .custom-confirm-card {padding: 0; overflow: hidden; max-width: 380px;}
       #contact-menu-overlay .confirm-text {margin: 0; padding: 18px 20px 14px; font-size: 16px; font-weight: 700; border-bottom: 1px solid var(--border);}
-      #contact-menu-overlay .confirm-buttons-stack {gap: 0; padding: 6px 0;}
+      #contact-menu-overlay .confirm-buttons-stack {gap: 0; padding: 6px 0 0;}   /* sem folga por baixo: o Cancelar encosta ao fundo */
       #contact-menu-overlay .btn-confirm-action:not([style*="display: none"]):not([style*="display:none"]) {display: flex !important;}
       #contact-menu-overlay .btn-confirm-action {align-items: center; gap: 16px; text-align: left; padding: 13px 22px; font-weight: 500; color: var(--txt-1) !important;}
       #contact-menu-overlay .btn-confirm-action .material-icons {margin: 0 !important; width: 24px; font-size: 22px; color: var(--txt-3); vertical-align: middle !important; flex: none;}
@@ -30539,7 +30578,7 @@
       .grp-card .grp-adm:not(.on) {background: var(--surface-2);}
       .grp-card .grp-cancel {background: var(--surface);}
       /* janela da sondagem */
-      #poll-overlay .grp-card {gap: 12px; padding: 20px;}
+      #poll-overlay .grp-card {gap: 12px; padding: 0 18px;}   /* faixas do título e dos botões encostadas às margens */
       #poll-overlay h3 {display: flex; align-items: center; gap: 8px;}
       #poll-overlay h3 .material-icons {color: var(--red); font-size: 22px;}
       #poll-overlay #poll-question {font-weight: 600;}
@@ -30841,6 +30880,13 @@
           <span class="back-text" style="margin-left: 10px; font-weight: 500;">Voltar</span>
         </div>
         <div id="chat-id-info" class="chat-id-info" style="display: none;"></div>
+        <div id="chat-search-bar" hidden>
+          <button type="button" id="chat-search-close" title="Fechar pesquisa"><span class="material-icons">close</span></button>
+          <input type="search" id="chat-search-input" placeholder="Pesquisar nesta conversa..." autocomplete="off" enterkeyhint="search">
+          <span id="chat-search-count"></span>
+          <button type="button" id="chat-search-up" title="Anterior (mais antiga)" disabled><span class="material-icons">keyboard_arrow_up</span></button>
+          <button type="button" id="chat-search-down" title="Seguinte (mais recente)" disabled><span class="material-icons">keyboard_arrow_down</span></button>
+        </div>
         <div id="pinned-message" class="pinned-banner" style="display: none;">
           <span class="material-icons" style="font-size: 18px;">push_pin</span>
           <div class="pinned-text" id="pinned-text-content">...</div>
@@ -30849,6 +30895,20 @@
       <div id="contact-list"></div>
       <div id="messages" class="message-container"></div>
       <button type="button" id="chat-fab-bottom" class="chat-fab" title="Ir para o fim da conversa" hidden><span class="material-icons">keyboard_double_arrow_down</span><em hidden>0</em></button>
+      <div id="chat-more-menu" hidden>
+        <button type="button" data-k="search"><span class="material-icons">search</span>Pesquisar</button>
+        <button type="button" data-k="media"><span class="material-icons">perm_media</span>Conteúdos, ligações e documentos</button>
+        <button type="button" data-k="star"><span class="material-icons">star</span>Mensagens com estrela</button>
+        <button type="button" data-k="more"><span class="material-icons">more_horiz</span>Mais opções</button>
+      </div>
+      <div id="chat-sheet-overlay" class="custom-confirm-overlay" style="display:none; z-index: 10060;">
+        <div class="custom-confirm-card cs-card">
+          <h3 id="chat-sheet-title"></h3>
+          <div id="chat-sheet-tabs" class="cs-tabs" hidden></div>
+          <div id="chat-sheet-body" class="cs-body"></div>
+          <button type="button" class="btn-confirm-cancel cs-close" onclick="cbSheetClose()">Fechar</button>
+        </div>
+      </div>
       <div id="typing-status" class="typing-indicator"></div>
     </div>
     <div class="grp-readonly" id="grp-readonly"><span class="material-icons">campaign</span>Só os administradores podem enviar mensagens neste grupo.</div>
@@ -33097,6 +33157,7 @@
         }
         resetLayout();
         cbFab(false, true);
+        cbConvSearchClose(); cbChatMoreClose();
         /* barras da mensagem selecionada, reações, emojis e visualizador não ficam no ecrã ao voltar */
         clearSelection();
         const emojiBox = document.getElementById('full-emoji-picker-container');
@@ -33330,8 +33391,8 @@
           const replyMsg = msg.reply_to_message;
           replyPreviewHTML = `
             <div class="reply-preview" onclick="scrollToMessage('${msg.reply_to_message_id}')">
-              <div class="reply-preview-name">${replyMsg.abv_name || "Utilizador"}</div>
-              <div class="reply-preview-text">${replyMsg.message || ""}</div>
+              <div class="reply-preview-name">${escapeHTML(replyMsg.abv_name || "Utilizador")}</div>
+              <div class="reply-preview-text">${escapeHTML(replyMsg.message || "")}</div>
             </div>
           `;
         }
@@ -34070,6 +34131,7 @@
         applyGroupWriteLock();
         cbSetChatHeader(name);
         cbFab(false, true);
+        cbConvSearchClose(); cbChatMoreClose();
         refreshLastSeen();
         if (currentChat === 'geral') {
           pinnedEl.style.display = 'flex';
@@ -34842,6 +34904,7 @@
       }
       /* cabeçalho: a foto vem da própria lista de contactos (elementos, Central, grupos e Chat Geral) */
       function cbSetChatHeader(name) {
+        window.cbChatName = name;
         const info = document.getElementById('chat-id-info');
         if (!info) return;
         const chat = String(currentChat || '');
@@ -34851,7 +34914,7 @@
         if (pat) name = `${pat} - ${name}`;
         const sub = chat === 'geral' ? 'Todos os elementos' : chat.replace(/^0+/, '') === '9999' ? 'Central de Comunicações'
           : g ? `${(g.members || []).length} membros` : '';
-        info.innerHTML = `<div class="ch-row"><div class="ch-av">${av ? av.outerHTML : ''}</div><div class="ch-t"><b>${escapeHTML(name || '')}</b>${sub ? `<small class="ch-sub">${escapeHTML(sub)}</small>` : ''}</div></div>`;
+        info.innerHTML = `<div class="ch-row"><div class="ch-av">${av ? av.outerHTML : ''}</div><div class="ch-t"><b>${escapeHTML(name || '')}</b>${sub ? `<small class="ch-sub">${escapeHTML(sub)}</small>` : ''}</div><button type="button" class="ch-more" title="Mais" onclick="event.stopPropagation(); cbChatMore()"><span class="material-icons">more_vert</span></button></div>`;
         info.querySelector('.ch-av .status-dot')?.remove();
         const img = info.querySelector('.ch-av img');
         if (img) {
@@ -34890,6 +34953,169 @@
         if (cbAtBottom || String(msg && msg.n_int) === currentUserNint) return scrollToBottom();
         cbFabNew++;
         cbFab(true);
+      }
+      /* 2) espaço entre o último balão e a caixa de escrita, como no WhatsApp: mede onde a caixa (ou a barra de resposta) começa */
+      function cbFitMsgPad() {
+        const el = document.getElementById('messages'), bar = document.querySelector('.chat-input-bar');
+        if (!el || !bar || el.style.display === 'none' || getComputedStyle(bar).display === 'none') return;
+        let top = bar.getBoundingClientRect().top;
+        ['reply-bar', 'edit-bar'].forEach(id => { const b = document.getElementById(id); if (b && b.offsetHeight) top = Math.min(top, b.getBoundingClientRect().top); });
+        const pad = Math.max(10, Math.round(el.getBoundingClientRect().bottom - top + 10)) + 'px';
+        if (el.style.paddingBottom === pad) return;
+        const stick = cbAtBottom;
+        el.style.paddingBottom = pad;
+        if (stick) el.scrollTop = el.scrollHeight;
+      }
+      (function () {
+        const run = () => requestAnimationFrame(cbFitMsgPad);
+        const els = ['messages', 'chat-header-group', 'reply-bar', 'edit-bar'].map(id => document.getElementById(id)).concat(document.querySelector('.chat-input-bar')).filter(Boolean);
+        if (window.ResizeObserver) { const ro = new ResizeObserver(run); els.forEach(x => ro.observe(x)); }
+        els.forEach(x => x.addEventListener('transitionend', run));
+        window.addEventListener('resize', run);
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { run(); setTimeout(run, 350); });
+      })();
+      /* 4) menu ⋮ da conversa: pesquisar, conteúdos/ligações/documentos, mensagens com estrela e as opções do contacto */
+      function cbConvQ(ref, sel) {
+        const q = supabaseClient.from('chat_messages').select(sel).eq('corp_oper_nr', localStorage.getItem("currentCorpOperNr")).is('deleted_at', null);
+        if (isSharedRef(ref)) return q.eq('recipient_nint', ref);
+        return q.or(`and(n_int.eq.${currentUserNint},recipient_nint.eq.${ref}),and(n_int.eq.${ref},recipient_nint.eq.${currentUserNint})`);
+      }
+      function cbChatMoreClose() { const m = document.getElementById('chat-more-menu'); if (m) m.hidden = true; }
+      function cbChatMore() {
+        const m = document.getElementById('chat-more-menu');
+        if (!m) return;
+        if (!m.hidden) return cbChatMoreClose();
+        m.querySelector('[data-k="more"]').hidden = String(currentChat || '').replace(/^0+/, '') === '9999';   /* a Central não se bloqueia nem se limpa */
+        m.hidden = false;
+      }
+      document.addEventListener('click', e => { const m = document.getElementById('chat-more-menu'); if (m && !m.hidden && !e.target.closest('#chat-more-menu, .ch-more')) m.hidden = true; });
+      document.getElementById('chat-more-menu')?.addEventListener('click', e => {
+        const b = e.target.closest('button[data-k]');
+        if (!b) return;
+        cbChatMoreClose();
+        const k = b.dataset.k;
+        if (k === 'search') cbConvSearchOpen();
+        else if (k === 'media') cbConvMedia();
+        else if (k === 'star') cbConvStarred();
+        else if (k === 'more') openContactMenu(String(currentChat), window.cbChatName || '');
+      });
+      /* pesquisar nesta conversa: ↑ mais antiga, ↓ mais recente; leva à mensagem (carrega o histórico se preciso) */
+      const cbCS = {ids: [], i: -1, term: '', t: null};
+      function cbConvSearchCount() {
+        const c = document.getElementById('chat-search-count'), n = cbCS.ids.length;
+        if (c) c.textContent = cbCS.term.length < 2 ? '' : n ? `${cbCS.i + 1}/${n}` : '0';
+        const up = document.getElementById('chat-search-up'), dn = document.getElementById('chat-search-down');
+        if (up) up.disabled = !(n && cbCS.i < n - 1);
+        if (dn) dn.disabled = !(n && cbCS.i > 0);
+      }
+      function cbConvSearchOpen() {
+        const bar = document.getElementById('chat-search-bar'), inp = document.getElementById('chat-search-input');
+        if (!bar || !inp) return;
+        bar.hidden = false; inp.value = ''; cbCS.ids = []; cbCS.i = -1; cbCS.term = '';
+        cbConvSearchCount();
+        setTimeout(() => inp.focus(), 50);
+      }
+      function cbConvSearchClose() {
+        const bar = document.getElementById('chat-search-bar');
+        if (bar && !bar.hidden) { bar.hidden = true; document.getElementById('chat-search-input')?.blur(); }
+        clearTimeout(cbCS.t); cbCS.ids = []; cbCS.i = -1; cbCS.term = '';
+      }
+      function cbConvSearchGo(step) {
+        const j = cbCS.i + step;
+        if (j < 0 || j >= cbCS.ids.length) return;
+        cbCS.i = j; cbConvSearchCount(); scrollToMessage(cbCS.ids[j]);
+      }
+      (function () {
+        const inp = document.getElementById('chat-search-input');
+        if (!inp) return;
+        inp.addEventListener('input', () => {
+          clearTimeout(cbCS.t);
+          cbCS.t = setTimeout(async () => {
+            const term = inp.value.trim(), ref = String(currentChat);
+            cbCS.term = term; cbCS.ids = []; cbCS.i = -1;
+            if (term.length < 2) return cbConvSearchCount();
+            const like = term.replace(/[%_\\]/g, m => '\\' + m);
+            const {data, error} = await cbConvQ(ref, 'id').ilike('message', `%${like}%`).order('created_at', {ascending: false}).limit(300);
+            if (inp.value.trim() !== term || String(currentChat) !== ref) return;
+            if (error) { console.error('Pesquisa na conversa:', error); return cbConvSearchCount(); }
+            cbCS.ids = (data || []).map(r => r.id);
+            cbCS.i = cbCS.ids.length ? 0 : -1;
+            cbConvSearchCount();
+            if (cbCS.i === 0) scrollToMessage(cbCS.ids[0]);
+          }, 350);
+        });
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cbConvSearchGo(1); } });
+        document.getElementById('chat-search-up')?.addEventListener('click', () => cbConvSearchGo(1));
+        document.getElementById('chat-search-down')?.addEventListener('click', () => cbConvSearchGo(-1));
+        document.getElementById('chat-search-close')?.addEventListener('click', cbConvSearchClose);
+      })();
+      /* janela com separadores: conteúdos (fotos e vídeos), ligações, documentos; e mensagens com estrela */
+      const CB_VID_RE = /\.(mp4|m4v|mov|webm|3gp|3gpp|mkv)$/i, CB_URL_RE = /https?:\/\/[^\s<>"']+/i;
+      function cbWhen(iso) { const d = new Date(iso), p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+      function cbWho(m) { return String(m.n_int) === String(currentUserNint) ? 'Tu' : (m.abv_name || ''); }
+      async function cbConvRows(sel, f) { const {data, error} = await f(cbConvQ(String(currentChat), sel)); if (error) throw error; return data || []; }
+      const cbEmpty = t => `<div class="cs-empty">${t}</div>`;
+      function cbSheetClose() { const o = document.getElementById('chat-sheet-overlay'); if (o) o.style.display = 'none'; const b = document.getElementById('chat-sheet-body'); if (b) { b.dataset.tok = ''; b.innerHTML = ''; } }
+      function cbSheet(icon, title, tabs) {
+        const ov = document.getElementById('chat-sheet-overlay'), tabsEl = document.getElementById('chat-sheet-tabs'), body = document.getElementById('chat-sheet-body');
+        document.getElementById('chat-sheet-title').innerHTML = `<span class="material-icons">${icon}</span>${escapeHTML(title)}`;
+        tabsEl.hidden = tabs.length < 2;
+        tabsEl.innerHTML = tabs.map((t, i) => `<button type="button" data-i="${i}">${escapeHTML(t.label)}</button>`).join('');
+        const show = i => {
+          tabsEl.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', i === j));
+          const tok = body.dataset.tok = String(Math.random());
+          body.innerHTML = cbEmpty('A carregar...');
+          tabs[i].load().then(html => { if (body.dataset.tok === tok) body.innerHTML = html; })
+            .catch(err => { console.error(err); if (body.dataset.tok === tok) body.innerHTML = cbEmpty('Não foi possível carregar.'); });
+        };
+        tabsEl.onclick = e => { const b = e.target.closest('button[data-i]'); if (b) show(+b.dataset.i); };
+        ov.style.display = 'flex';
+        show(0);
+      }
+      document.getElementById('chat-sheet-body')?.addEventListener('click', e => {
+        if (e.target.closest('a')) return;
+        const r = e.target.closest('[data-go]');
+        if (r) { cbSheetClose(); scrollToMessage(r.dataset.go); }
+      });
+      function cbConvMedia() {
+        const media = async () => {
+          const rows = (await cbConvRows('id, message_type, file_url, file_name, created_at', q => q.in('message_type', ['image', 'file']).order('created_at', {ascending: false}).limit(300)))
+            .filter(m => m.file_url && /^https:\/\//i.test(m.file_url) && (m.message_type === 'image' || CB_VID_RE.test(m.file_name || '')));
+          if (!rows.length) return cbEmpty('Sem fotografias nem vídeos nesta conversa.');
+          return `<div class="cs-grid">${rows.map(m => `<div data-go="${escapeHTML(String(m.id))}">${m.message_type === 'image'
+            ? `<img src="${escapeHTML(m.file_url)}" loading="lazy" alt="">`
+            : `<video src="${escapeHTML(m.file_url)}#t=0.1" preload="metadata" muted playsinline></video><span class="material-icons">play_circle</span>`}</div>`).join('')}</div>`;
+        };
+        const links = async () => {
+          const rows = (await cbConvRows('id, message, n_int, abv_name, created_at', q => q.ilike('message', '%http%').order('created_at', {ascending: false}).limit(300)))
+            .map(m => ({m, url: (String(m.message || '').match(CB_URL_RE) || [])[0]})).filter(x => x.url);
+          if (!rows.length) return cbEmpty('Sem ligações nesta conversa.');
+          return rows.map(({m, url}) => `<div class="cs-row" data-go="${escapeHTML(String(m.id))}"><span class="material-icons">link</span>
+            <div class="cs-t"><b>${escapeHTML(url.replace(/^https?:\/\/(www\.)?/i, ''))}</b><small>${escapeHTML(cbWho(m))} · ${cbWhen(m.created_at)}</small></div>
+            <a href="${escapeHTML(url)}" target="_blank" rel="noopener" title="Abrir"><span class="material-icons">open_in_new</span></a></div>`).join('');
+        };
+        const docs = async () => {
+          const rows = (await cbConvRows('id, file_url, file_name, n_int, abv_name, created_at', q => q.eq('message_type', 'file').order('created_at', {ascending: false}).limit(300)))
+            .filter(m => !CB_VID_RE.test(m.file_name || ''));
+          if (!rows.length) return cbEmpty('Sem documentos nesta conversa.');
+          return rows.map(m => `<div class="cs-row" data-go="${escapeHTML(String(m.id))}"><span class="material-icons">${/\.pdf$/i.test(m.file_name || '') ? 'picture_as_pdf' : 'description'}</span>
+            <div class="cs-t"><b>${escapeHTML(m.file_name || 'Documento')}</b><small>${escapeHTML(cbWho(m))} · ${cbWhen(m.created_at)}</small></div>
+            ${/^https:\/\//i.test(m.file_url || '') ? `<a href="${escapeHTML(m.file_url)}" target="_blank" rel="noopener" title="Abrir"><span class="material-icons">open_in_new</span></a>` : ''}</div>`).join('');
+        };
+        cbSheet('perm_media', 'Conteúdos, ligações e documentos', [{label: 'Conteúdos', load: media}, {label: 'Ligações', load: links}, {label: 'Documentos', load: docs}]);
+      }
+      function cbConvStarred() {
+        const TYPE = {image: 'Fotografia', audio: 'Áudio', poll: 'Sondagem', location: 'Localização', loc_req: 'Pedido de localização'};
+        cbSheet('star', 'Mensagens com estrela', [{label: '', load: async () => {
+          const rows = await cbConvRows('id, message, message_type, file_name, n_int, abv_name, created_at',
+            q => q.filter('starred_by', 'cs', JSON.stringify([String(currentUserNint)])).order('created_at', {ascending: false}).limit(300));
+          if (!rows.length) return cbEmpty('Ainda não marcou mensagens com estrela nesta conversa.');
+          return rows.map(m => {
+            const txt = m.message_type === 'file' ? (m.file_name || 'Documento') : (m.message && m.message_type !== 'audio' ? m.message : (TYPE[m.message_type] || m.message || ''));
+            return `<div class="cs-row" data-go="${escapeHTML(String(m.id))}"><span class="material-icons star">star</span>
+              <div class="cs-t"><b>${escapeHTML(String(txt).replace(/\s+/g, ' '))}</b><small>${escapeHTML(cbWho(m))} · ${cbWhen(m.created_at)}</small></div></div>`;
+          }).join('');
+        }}]);
       }
       async function refreshLastSeen() {
         clearTimeout(lastSeenTimer);
@@ -36543,7 +36769,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.08 - 2026-12-11 - Chat: fundo fica parado ao deslizar a conversa';
+  window.CB360_BUILD='v23.09 - 2026-12-11 - Chat: menu de tres pontos (pesquisar, conteudos/ligacoes/documentos, estrela, mais opcoes), baloes junto a caixa de escrita, audio mais baixo, Cancelar encostado ao fundo';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
