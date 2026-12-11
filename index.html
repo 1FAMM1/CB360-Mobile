@@ -30212,6 +30212,28 @@
       .chat-id-info .chat-seen {display: block; font-size: 12px; font-weight: 500; color: var(--txt-3); margin-top: 1px;}
       .chat-id-info .chat-seen.on {color: #16a34a;}
       .chat-id-info {padding: 8px 20px; font-size: 15px; font-weight: 700; color: var(--red); background: var(--surface); border-left: 4px solid var(--red); box-shadow: var(--sh-sm);}
+      /* cabeçalho da conversa como no WhatsApp: seta, foto, nome e estado numa só barra */
+      #chat-header-group {display: flex !important; flex-wrap: wrap; align-items: stretch;}
+      #chat-header-group > #back-header {height: auto; margin: -5px 0 0; padding: 0 2px 0 8px; background: var(--surface); box-shadow: 0 3px 3px -2px rgba(0,0,0,.14); border-radius: 0; z-index: 2;}
+      #chat-header-group > #back-header .back-text {display: none;}
+      #chat-header-group > #back-header .back-arrow {margin: 0; font-size: 26px !important;}
+      #chat-header-group > #chat-id-info {flex: 1; min-width: 0; margin-top: -5px; padding: 7px 12px 7px 6px; border-left: 0; box-shadow: 0 3px 3px -2px rgba(0,0,0,.14); color: var(--txt-1); display: flex; align-items: center; gap: 10px;}   /* sombra só por baixo: as duas partes parecem uma barra */
+      #chat-header-group > #pinned-message {flex-basis: 100%;}
+      .ch-av {flex: none; width: 40px; height: 40px; position: relative;}
+      .ch-av .contact-avatar {width: 40px; height: 40px; min-width: 40px; margin: 0;}
+      .ch-t {flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2;}
+      .ch-t b {font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      .ch-t .chat-seen, .ch-t .ch-sub {display: block; font-size: 12px; font-weight: 500; color: var(--txt-3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      .ch-t .chat-seen.on {color: #16a34a;}
+      /* fundo da conversa: desenhos de bombeiros, muito ténues */
+      #messages {background-color: var(--bg); background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22280%22 height=%22280%22 viewBox=%220 0 280 280%22 fill=%22none%22 stroke=%22%23c62828%22 stroke-opacity=%22.07%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E %3Cg transform=%22translate(20 18)%22%3E%3Cpath d=%22M14 40c-9-3-14-11-12-20 2-7 7-10 8-17 6 4 9 9 9 15 2-3 3-6 2-9 6 5 9 12 7 19-2 7-7 11-14 12z%22/%3E%3Cpath d=%22M14 40c-4-2-6-6-4-10 1-3 3-4 4-7 3 3 5 6 4 10%22/%3E%3C/g%3E %3Cg transform=%22translate(150 14)%22%3E%3Cpath d=%22M6 34c0-14 10-24 22-24s22 10 22 24%22/%3E%3Cpath d=%22M0 34h56c0 4-3 6-6 6H6c-3 0-6-2-6-6z%22/%3E%3Cpath d=%22M28 10v24M20 12l4 22M36 12l-4 22%22/%3E%3Ccircle cx=%2228%22 cy=%2222%22 r=%224%22/%3E%3C/g%3E %3Cg transform=%22translate(90 92)%22%3E%3Crect x=%228%22 y=%2214%22 width=%2222%22 height=%2236%22 rx=%224%22/%3E%3Cpath d=%22M6 14h26M12 14v-5a7 7 0 0 1 14 0v5M2 28h6M30 28h6M4 50h30%22/%3E%3Ccircle cx=%2219%22 cy=%2231%22 r=%224%22/%3E%3C/g%3E %3Cg transform=%22translate(214 100)%22%3E%3Cpath d=%22M6 52L34 6%22/%3E%3Cpath d=%22M28 2c8 2 14 8 14 16l-10-2-6 8c-4-6-4-14 2-22z%22/%3E%3C/g%3E %3Cg transform=%22translate(22 120)%22%3E%3Cpath d=%22M4 0v60M26 0v60M4 10h22M4 22h22M4 34h22M4 46h22%22/%3E%3C/g%3E %3Cg transform=%22translate(150 176)%22%3E%3Cpath d=%22M2 30h50V14H38l-8-10H2z%22/%3E%3Cpath d=%22M52 30h20V18l-8-6H52%22/%3E%3Ccircle cx=%2216%22 cy=%2234%22 r=%226%22/%3E%3Ccircle cx=%2260%22 cy=%2234%22 r=%226%22/%3E%3Cpath d=%22M6 10h18M8 16h16%22/%3E%3Cpath d=%22M40 4h12%22 stroke-dasharray=%223 3%22/%3E%3C/g%3E %3Cg transform=%22translate(70 196)%22%3E%3Cpath d=%22M14 2c0 0 14 16 14 26a14 14 0 0 1-28 0C0 18 14 2 14 2z%22/%3E%3Cpath d=%22M8 28a6 6 0 0 0 6 6%22/%3E%3C/g%3E %3Cg transform=%22translate(236 196)%22%3E%3Crect x=%224%22 y=%2216%22 width=%2218%22 height=%2240%22 rx=%226%22/%3E%3Cpath d=%22M13 16v-6h8M21 10l8-4M10 4h8%22/%3E%3C/g%3E %3Cg transform=%22translate(100 20)%22%3E%3Ccircle cx=%2214%22 cy=%2214%22 r=%2212%22/%3E%3Ccircle cx=%2214%22 cy=%2214%22 r=%227%22/%3E%3Ccircle cx=%2214%22 cy=%2214%22 r=%222%22/%3E%3Cpath d=%22M26 14h12c4 0 6 3 6 6%22/%3E%3C/g%3E %3Cg transform=%22translate(16 220)%22%3E%3Cpath d=%22M14 0l4 10 10-6-6 10 10 4-10 4 6 10-10-6-4 10-4-10-10 6 6-10-10-4 10-4-6-10 10 6z%22/%3E%3C/g%3E %3Cg transform=%22translate(212 24)%22%3E%3Cpath d=%22M10 30l8-20h8l8 20M6 30h32M22 4v4%22/%3E%3Cpath d=%22M14 18l-6-4M30 18l6-4%22/%3E%3C/g%3E %3Cg transform=%22translate(120 140)%22 stroke-width=%221.6%22%3E%3Ccircle cx=%222%22 cy=%222%22 r=%221.5%22/%3E%3C/g%3E %3Cg transform=%22translate(62 150)%22 stroke-width=%221.6%22%3E%3Ccircle cx=%222%22 cy=%222%22 r=%221.5%22/%3E%3C/g%3E %3Cg transform=%22translate(200 160)%22 stroke-width=%221.6%22%3E%3Ccircle cx=%222%22 cy=%222%22 r=%221.5%22/%3E%3C/g%3E %3C/svg%3E"); background-size: 280px 280px; background-attachment: local;}
+      .dark-mode #messages {background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22280%22 height=%22280%22 viewBox=%220 0 280 280%22 fill=%22none%22 stroke=%22%23ffffff%22 stroke-opacity=%22.045%22 stroke-width=%222.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E %3Cg transform=%22translate(20 18)%22%3E%3Cpath d=%22M14 40c-9-3-14-11-12-20 2-7 7-10 8-17 6 4 9 9 9 15 2-3 3-6 2-9 6 5 9 12 7 19-2 7-7 11-14 12z%22/%3E%3Cpath d=%22M14 40c-4-2-6-6-4-10 1-3 3-4 4-7 3 3 5 6 4 10%22/%3E%3C/g%3E %3Cg transform=%22translate(150 14)%22%3E%3Cpath d=%22M6 34c0-14 10-24 22-24s22 10 22 24%22/%3E%3Cpath d=%22M0 34h56c0 4-3 6-6 6H6c-3 0-6-2-6-6z%22/%3E%3Cpath d=%22M28 10v24M20 12l4 22M36 12l-4 22%22/%3E%3Ccircle cx=%2228%22 cy=%2222%22 r=%224%22/%3E%3C/g%3E %3Cg transform=%22translate(90 92)%22%3E%3Crect x=%228%22 y=%2214%22 width=%2222%22 height=%2236%22 rx=%224%22/%3E%3Cpath d=%22M6 14h26M12 14v-5a7 7 0 0 1 14 0v5M2 28h6M30 28h6M4 50h30%22/%3E%3Ccircle cx=%2219%22 cy=%2231%22 r=%224%22/%3E%3C/g%3E %3Cg transform=%22translate(214 100)%22%3E%3Cpath d=%22M6 52L34 6%22/%3E%3Cpath d=%22M28 2c8 2 14 8 14 16l-10-2-6 8c-4-6-4-14 2-22z%22/%3E%3C/g%3E %3Cg transform=%22translate(22 120)%22%3E%3Cpath d=%22M4 0v60M26 0v60M4 10h22M4 22h22M4 34h22M4 46h22%22/%3E%3C/g%3E %3Cg transform=%22translate(150 176)%22%3E%3Cpath d=%22M2 30h50V14H38l-8-10H2z%22/%3E%3Cpath d=%22M52 30h20V18l-8-6H52%22/%3E%3Ccircle cx=%2216%22 cy=%2234%22 r=%226%22/%3E%3Ccircle cx=%2260%22 cy=%2234%22 r=%226%22/%3E%3Cpath d=%22M6 10h18M8 16h16%22/%3E%3Cpath d=%22M40 4h12%22 stroke-dasharray=%223 3%22/%3E%3C/g%3E %3Cg transform=%22translate(70 196)%22%3E%3Cpath d=%22M14 2c0 0 14 16 14 26a14 14 0 0 1-28 0C0 18 14 2 14 2z%22/%3E%3Cpath d=%22M8 28a6 6 0 0 0 6 6%22/%3E%3C/g%3E %3Cg transform=%22translate(236 196)%22%3E%3Crect x=%224%22 y=%2216%22 width=%2218%22 height=%2240%22 rx=%226%22/%3E%3Cpath d=%22M13 16v-6h8M21 10l8-4M10 4h8%22/%3E%3C/g%3E %3Cg transform=%22translate(100 20)%22%3E%3Ccircle cx=%2214%22 cy=%2214%22 r=%2212%22/%3E%3Ccircle cx=%2214%22 cy=%2214%22 r=%227%22/%3E%3Ccircle cx=%2214%22 cy=%2214%22 r=%222%22/%3E%3Cpath d=%22M26 14h12c4 0 6 3 6 6%22/%3E%3C/g%3E %3Cg transform=%22translate(16 220)%22%3E%3Cpath d=%22M14 0l4 10 10-6-6 10 10 4-10 4 6 10-10-6-4 10-4-10-10 6 6-10-10-4 10-4-6-10 10 6z%22/%3E%3C/g%3E %3Cg transform=%22translate(212 24)%22%3E%3Cpath d=%22M10 30l8-20h8l8 20M6 30h32M22 4v4%22/%3E%3Cpath d=%22M14 18l-6-4M30 18l6-4%22/%3E%3C/g%3E %3Cg transform=%22translate(120 140)%22 stroke-width=%221.6%22%3E%3Ccircle cx=%222%22 cy=%222%22 r=%221.5%22/%3E%3C/g%3E %3Cg transform=%22translate(62 150)%22 stroke-width=%221.6%22%3E%3Ccircle cx=%222%22 cy=%222%22 r=%221.5%22/%3E%3C/g%3E %3Cg transform=%22translate(200 160)%22 stroke-width=%221.6%22%3E%3Ccircle cx=%222%22 cy=%222%22 r=%221.5%22/%3E%3C/g%3E %3C/svg%3E");}
+      /* botão para ir para o fim da conversa (aparece quando se sobe) */
+      .chat-fab {position: fixed; right: 14px; bottom: calc(var(--footer-h) + 84px + var(--kb, 0px) + var(--safe, 0px)); z-index: 1002; width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--surface); color: var(--txt-2); box-shadow: 0 3px 10px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; cursor: pointer;}
+      .chat-fab[hidden] {display: none;}
+      .chat-fab .material-icons {font-size: 26px;}
+      .chat-fab em {position: absolute; top: -6px; left: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #16a34a; color: #fff; font-style: normal; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;}
+      .chat-fab em[hidden] {display: none;}
       .message-container {display: none; flex-direction: column; gap: 0; padding: 15px; flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; margin-bottom: 60px; max-height: calc(100dvh - 220px); padding-bottom: calc(var(--footer-h) + 60px + var(--kb) + var(--safe)); transition: max-height .3s ease, margin-bottom .3s ease;}
       .message-container.keyboard-active {scroll-behavior: auto;}
       .pinned-banner {background: rgba(255, 248, 225, .95); border-bottom: 1px solid #ffe082; padding: 10px 15px; display: flex; align-items: flex-start; gap: 10px; font-size: 12px; color: #856404; position: sticky; top: 0; z-index: 10; backdrop-filter: blur(5px); max-height: 100px; overflow-y: auto;}
@@ -30440,7 +30462,7 @@
       AUDIO
       ============================================================ */
       /* localização (SQL 116): mapa (OpenStreetMap), precisão e "Abrir no mapa"; pedido da Central com botão */
-      .loc-card {width: 250px; max-width: 100%;}
+      .loc-card {width: 250px; max-width: 100%; white-space: normal;}   /* o balão usa pre-wrap: aqui não, senão a quebra do HTML vira uma linha vazia */
       .loc-map {position: relative; width: 100%; height: 140px; border-radius: 10px; overflow: hidden; background: #dfe6ea; display: block;}
       .loc-map img {position: absolute; width: 256px; height: 256px; max-width: none;}
       .loc-pin {position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); font-size: 34px !important; color: #e53935; text-shadow: 0 2px 4px rgba(0,0,0,.35);}
@@ -30825,6 +30847,7 @@
       </div>
       <div id="contact-list"></div>
       <div id="messages" class="message-container"></div>
+      <button type="button" id="chat-fab-bottom" class="chat-fab" title="Ir para o fim da conversa" hidden><span class="material-icons">keyboard_double_arrow_down</span><em hidden>0</em></button>
       <div id="typing-status" class="typing-indicator"></div>
     </div>
     <div class="grp-readonly" id="grp-readonly"><span class="material-icons">campaign</span>Só os administradores podem enviar mensagens neste grupo.</div>
@@ -32753,7 +32776,7 @@
         const ref = 'g' + gid;
         if (currentChat === ref) {
           currentChatName = name;
-          document.getElementById('chat-id-info').textContent = `A conversar com: ${name}`;
+          cbSetChatHeader(name);
           applyGroupWriteLock();
         } else if (wasNew) {
           openChat(ref, name);
@@ -33069,6 +33092,7 @@
           localStorage.removeItem(`draft_${currentChat}`);
         }
         resetLayout();
+        cbFab(false, true);
         /* barras da mensagem selecionada, reações, emojis e visualizador não ficam no ecrã ao voltar */
         clearSelection();
         const emojiBox = document.getElementById('full-emoji-picker-container');
@@ -33256,7 +33280,7 @@
             isGrouped: isGroupedBatch
           });
           lastMessageSenderNint = msg.n_int;
-          if (messagesEl.style.display !== "none") scrollToBottom();
+          cbAutoScroll(msg);
           return;
         }
         const isMe = String(msg.n_int) === currentUserNint;
@@ -33397,7 +33421,7 @@
         messagesEl.appendChild(div);
         cbHydrateLinkPreviews(div);
         lastMessageSenderNint = msg.n_int;
-        if (messagesEl.style.display !== "none") scrollToBottom();
+        cbAutoScroll(msg);
       }
       /* ============== TEXTO: links clicáveis + pré-visualização ============== */
       const CB_LP_API = 'https://cb-360-app.vercel.app/api/linkPreview';
@@ -34040,7 +34064,8 @@
         typingStatusEl.style.display = 'none';
         inputBar.style.display = 'flex';
         applyGroupWriteLock();
-        chatIdInfo.textContent = `A conversar com: ${name}`;
+        cbSetChatHeader(name);
+        cbFab(false, true);
         refreshLastSeen();
         if (currentChat === 'geral') {
           pinnedEl.style.display = 'flex';
@@ -34811,6 +34836,47 @@
         if (day(d) === day(yest)) return `visto por último ontem às ${hm}`;
         return `visto por último a ${d.toLocaleDateString('pt-PT', {day: '2-digit', month: '2-digit', timeZone: 'Europe/Lisbon'})} às ${hm}`;
       }
+      /* cabeçalho: a foto vem da própria lista de contactos (elementos, Central, grupos e Chat Geral) */
+      function cbSetChatHeader(name) {
+        const info = document.getElementById('chat-id-info');
+        if (!info) return;
+        const chat = String(currentChat || '');
+        const av = document.querySelector(`.contact[data-nint="${CSS.escape(chat)}"] .contact-avatar`);
+        const g = window.cbGroups && window.cbGroups[chat];
+        const sub = chat === 'geral' ? 'Todos os elementos' : chat.replace(/^0+/, '') === '9999' ? 'Central de Comunicações'
+          : g ? `${(g.members || []).length} membros` : '';
+        info.innerHTML = `<div class="ch-av">${av ? av.outerHTML : ''}</div><div class="ch-t"><b>${escapeHTML(name || '')}</b>${sub ? `<small class="ch-sub">${escapeHTML(sub)}</small>` : ''}</div>`;
+        info.querySelector('.ch-av .status-dot')?.remove();
+      }
+      /* fim da conversa: botão ⌄⌄ quando se sobe; conta as mensagens que chegam entretanto */
+      let cbAtBottom = true, cbFabNew = 0;
+      function cbFab(show, reset) {
+        const b = document.getElementById('chat-fab-bottom');
+        if (!b) return;
+        if (reset) { cbAtBottom = true; cbFabNew = 0; }
+        b.hidden = !show;
+        const em = b.querySelector('em');
+        em.hidden = !cbFabNew;
+        em.textContent = cbFabNew > 99 ? '99+' : String(cbFabNew);
+      }
+      (function () {
+        const el = document.getElementById('messages'), b = document.getElementById('chat-fab-bottom');
+        if (!el || !b) return;
+        el.addEventListener('scroll', () => {
+          cbAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 250;
+          if (cbAtBottom) cbFabNew = 0;
+          cbFab(!cbAtBottom && el.style.display !== 'none');
+        }, {passive: true});
+        b.addEventListener('click', () => { cbFabNew = 0; cbFab(false); scrollToBottom(); });
+      })();
+      /* nova mensagem: desce sozinho se já estava no fim (ou se fui eu a enviar); senão, conta no botão */
+      function cbAutoScroll(msg) {
+        const el = document.getElementById('messages');
+        if (!el || el.style.display === 'none') return;
+        if (cbAtBottom || String(msg && msg.n_int) === currentUserNint) return scrollToBottom();
+        cbFabNew++;
+        cbFab(true);
+      }
       async function refreshLastSeen() {
         clearTimeout(lastSeenTimer);
         const info = document.getElementById('chat-id-info');
@@ -34818,7 +34884,7 @@
         let el = info.querySelector('.chat-seen');
         const chat = String(currentChat || '');
         if (!chat || isSharedRef(chat) || chat.replace(/^0+/, '') === '9999') { el?.remove(); return; }
-        if (!el) { el = document.createElement('small'); el.className = 'chat-seen'; info.appendChild(el); }
+        if (!el) { el = document.createElement('small'); el.className = 'chat-seen'; (info.querySelector('.ch-t') || info).appendChild(el); }
         const online = !!(window.presenceChannel && Object.keys(window.presenceChannel.presenceState() || {}).some(k => k.replace(/^0+/, '') === chat.replace(/^0+/, '')));
         if (online) { el.textContent = 'online'; el.classList.add('on'); }
         else {
@@ -36463,7 +36529,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.00 - 2026-12-11 - Chat: localizacao (enviar e pedido da Central), info da mensagem (quem leu), links com pre-visualizacao, fotos da camara comprimidas, videos ate 20 MB/2 min';
+  window.CB360_BUILD='v23.02 - 2026-12-11 - Chat: cabecalho como no WhatsApp (seta, foto, nome e estado), botao para o fim da conversa, fundo com desenhos de bombeiros, localizacao sem linha vazia';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
