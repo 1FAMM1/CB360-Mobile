@@ -30351,6 +30351,16 @@
       .message.typing-bubble i {width: 5px; height: 5px; flex: none; border-radius: 50%; background: var(--txt-2); opacity: .45; animation: cbTypingDot 1.2s infinite ease-in-out;}
       .message.typing-bubble i:nth-child(2) {animation-delay: .2s;}
       .message.typing-bubble i:nth-child(3) {animation-delay: .4s;}
+      /* a gravar áudio: micro vermelho a piscar, tempo e os três pontos do "a escrever" */
+      .input-wrapper {position: relative;}
+      .rec-ind {position: absolute; left: 48px; right: 92px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; pointer-events: none; color: var(--txt-1);}
+      .rec-ind[hidden] {display: none;}
+      .rec-ind .material-icons {color: #e53935; font-size: 22px; animation: recBlink 1s steps(2, start) infinite;}
+      .rec-ind b {font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 4px;}
+      .rec-ind i {width: 6px; height: 6px; border-radius: 50%; background: var(--txt-2); opacity: .45; animation: cbTypingDot 1.2s infinite ease-in-out;}
+      .rec-ind i:nth-of-type(2) {animation-delay: .2s;}
+      .rec-ind i:nth-of-type(3) {animation-delay: .4s;}
+      @keyframes recBlink {to {visibility: hidden;}}
       .message.typing-bubble .tb-name {font-size: 12px; font-weight: bold; color: var(--red); margin-right: 4px;}
       @keyframes cbTypingDot {0%, 60%, 100% {transform: translateY(0); opacity: .45;} 30% {transform: translateY(-3px); opacity: 1;}}
       .contact .typing-sub {display: none; color: #1fa855; font-style: italic; font-size: 12.5px;}
@@ -30429,21 +30439,23 @@
       /* ============================================================
       AUDIO
       ============================================================ */
-      .audio-bubble {display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: rgba(255, 255, 255, .15); backdrop-filter: blur(16px) saturate(180%); border: 1px solid rgba(255, 255, 255, .2); border-radius: 10px; width: 200px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 16px rgba(0, 0, 0, .15), 0 2px 4px rgba(0, 0, 0, .1); position: relative; top: 5px; transition: all .3s cubic-bezier(.4, 0, .2, 1);}
-      .audio-play-btn {width: 35px; height: 35px; background: linear-gradient(135deg, #34b7f1, #2196F3); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; cursor: pointer; flex-shrink: 0; position: relative; box-shadow: 0 4px 12px rgba(52, 183, 241, .5), 0 2px 6px rgba(52, 183, 241, .3), inset 0 1px 0 rgba(255, 255, 255, .25); transition: all .25s cubic-bezier(.4, 0, .2, 1);}
-      .audio-play-btn::after {content: ''; position: absolute; inset: -3px; border-radius: 50%; background: radial-gradient(circle, rgba(52, 183, 241, .4), transparent 70%); opacity: 0; transition: opacity .25s ease;}
-      .audio-play-btn:hover {transform: scale(1.12); box-shadow: 0 6px 18px rgba(52, 183, 241, .6), 0 3px 10px rgba(52, 183, 241, .4), inset 0 1px 0 rgba(255, 255, 255, .3);}
-      .audio-play-btn:hover::after {opacity: 1;}
-      .audio-play-btn:active {transform: scale(.95);}
-      .audio-play-btn .material-icons {font-size: 24px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .2));}
-      .audio-bubble.playing .audio-play-btn {animation: gentle-pulse 2s ease-in-out infinite;}
-      .audio-progress-container {flex-grow: 1; display: flex; flex-direction: column; gap: 7px;}
-      .audio-progress-bar {width: 100%; height: 5px; background: rgba(0, 0, 0, .15); border-radius: 999px; overflow: hidden; position: relative; cursor: pointer; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .1); transition: all .2s ease;}
-      .audio-progress-bar:hover {height: 6px; background: rgba(0, 0, 0, .18);}
-      .audio-progress-fill {height: 100%; width: 0%; background: linear-gradient(90deg, #34b7f1, #2196F3); border-radius: 999px; transition: width .1s linear; position: absolute; left: 0; top: 0; box-shadow: 0 0 8px rgba(52, 183, 241, .8), 0 0 4px rgba(52, 183, 241, .6);}
-      .audio-progress-fill::after {content: ''; position: absolute; right: -1px; top: 50%; transform: translateY(-50%); width: 10px; height: 10px; background: #fff; border-radius: 50%; opacity: 0; box-shadow: 0 2px 6px rgba(52, 183, 241, .5), 0 0 0 2px #34b7f1; transition: opacity .2s ease;}
-      .audio-progress-bar:hover .audio-progress-fill::after {opacity: 1;}
-      .audio-info {display: flex; justify-content: space-between; align-items: center;}
+      /* áudio como no WhatsApp: play, ondas (as já ouvidas a azul, com a bolinha), tempo, velocidade e a foto de quem enviou com o micro */
+      .audio-bubble {display: flex; align-items: center; gap: 8px; width: 270px; max-width: 100%; padding: 2px 0;}
+      .audio-play-btn {width: 34px; height: 34px; flex: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: inherit; opacity: .85; -webkit-tap-highlight-color: transparent;}
+      .audio-play-btn .material-icons {font-size: 34px;}
+      .aw-col {flex: none; width: 150px; display: flex; flex-direction: column; gap: 2px;}
+      .aw {position: relative; height: 30px; width: 150px; cursor: pointer;}
+      .aw-bars {position: absolute; left: 0; top: 0; height: 100%; width: 150px; display: flex; align-items: center; gap: 2px;}
+      .aw-bars i {flex: 1; min-width: 2px; border-radius: 2px; background: currentColor; opacity: .35;}
+      .aw-play {position: absolute; left: 0; top: 0; bottom: 0; width: 0; overflow: hidden; transition: width .1s linear;}
+      .aw-play .aw-bars i {background: #53bdeb; opacity: 1;}
+      .aw-dot {position: absolute; top: 50%; left: var(--p, 0%); width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #53bdeb; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .1s linear;}
+      .aw-info {display: flex; justify-content: space-between; align-items: center; font-size: 11px; opacity: .85;}
+      .audio-time {font-variant-numeric: tabular-nums;}
+      .audio-speed {flex: none; border: 0; border-radius: 999px; padding: 1px 7px; font: 700 11px/1.4 inherit; background: rgba(127,127,127,.25); color: inherit; cursor: pointer; min-width: 32px;}
+      .aw-av {position: relative; flex: none; width: 44px; height: 44px; margin-left: 8px;}
+      .aw-av .poll-av {width: 44px; height: 44px; margin: 0; font-size: 16px; box-shadow: none;}
+      .aw-mic {position: absolute; left: -7px; bottom: -3px; font-size: 19px !important; color: #53bdeb;}
       /* menu das conversas (carregar sem largar): lista com ícone à esquerda, como uma folha de opções */
       #contact-menu-overlay .custom-confirm-card {padding: 0; overflow: hidden; max-width: 380px;}
       #contact-menu-overlay .confirm-text {margin: 0; padding: 18px 20px 14px; font-size: 16px; font-weight: 700; border-bottom: 1px solid var(--border);}
@@ -30452,6 +30464,22 @@
       #contact-menu-overlay .btn-confirm-action {align-items: center; gap: 16px; text-align: left; padding: 13px 22px; font-weight: 500; color: var(--txt-1) !important;}
       #contact-menu-overlay .btn-confirm-action .material-icons {margin: 0 !important; width: 24px; font-size: 22px; color: var(--txt-3); vertical-align: middle !important; flex: none;}
       #contact-menu-overlay .btn-confirm-cancel {margin: 0; padding: 14px 22px; text-align: center; border-top: 1px solid var(--border);}
+      /* cabeçalho e rodapé das janelas com cor própria (menu das conversas, eliminar, grupo, comunidade, sondagem) */
+      #contact-menu-overlay .confirm-text, #modal-confirm .confirm-text {background: var(--surface-2);}
+      #contact-menu-overlay .btn-confirm-cancel, #modal-confirm .btn-confirm-cancel {background: var(--surface-2); border-radius: 0;}
+      #modal-confirm .custom-confirm-card {padding: 0; overflow: hidden; max-width: 380px;}
+      #modal-confirm .confirm-text {margin: 0; padding: 18px 20px 14px; font-size: 16px; font-weight: 700; border-bottom: 1px solid var(--border);}
+      #modal-confirm .confirm-buttons-stack {gap: 0; padding: 6px 0 0;}
+      #modal-confirm .btn-confirm-action {display: flex; align-items: center; gap: 16px; text-align: left; padding: 13px 22px; font-weight: 500; color: var(--txt-1);}
+      #modal-confirm .btn-confirm-action[style*="display: none"], #modal-confirm .btn-confirm-action[style*="display:none"] {display: none !important;}
+      #modal-confirm .btn-confirm-action .material-icons {width: 24px; font-size: 22px; color: var(--red); flex: none;}
+      #modal-confirm .btn-confirm-cancel {margin: 6px 0 0; padding: 14px 22px; text-align: center; border-top: 1px solid var(--border);}
+      .grp-card {padding: 0 18px; overflow: hidden;}
+      .grp-card > h3 {margin: 0 -18px; padding: 16px 18px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border);}
+      .grp-card > .grp-actions {margin: 2px -18px 0; padding: 12px 18px; background: var(--surface-2); border-top: 1px solid var(--border);}
+      .grp-card input[type="text"], .grp-card textarea, .grp-card .grp-sw, .grp-card .grp-list {background: var(--bg);}
+      .grp-card .grp-adm:not(.on) {background: var(--surface-2);}
+      .grp-card .grp-cancel {background: var(--surface);}
       /* janela da sondagem */
       #poll-overlay .grp-card {gap: 12px; padding: 20px;}
       #poll-overlay h3 {display: flex; align-items: center; gap: 8px;}
@@ -30521,7 +30549,6 @@
       .contact.archived-hidden {display: none !important;}
       .archived-row {display: flex; align-items: center; gap: 12px; padding: 12px 18px; color: var(--txt-2, #555); font-weight: 600; cursor: pointer; border-top: 1px solid var(--border, #eee);}
       /* velocidade do áudio (1x / 1,5x / 2x) */
-      .audio-speed {flex: none; border: 0; border-radius: 999px; padding: 2px 7px; font: 700 11px/1.4 inherit; background: rgba(255,255,255,.25); color: inherit; cursor: pointer; min-width: 34px;}
       /* deslizar para responder */
       .message.swiping {transition: none !important;}
       .message.swipe-back {transition: transform .2s ease;}
@@ -30535,12 +30562,6 @@
       #chat-batch-viewer-pdf {display: none; position: absolute; inset: 56px 0 40px 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 8px; text-align: center;}
       #chat-batch-viewer-pdf canvas {display: block; width: 100%; max-width: 900px; margin: 0 auto 10px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.4);}
       #chat-batch-viewer-pdf .pdf-msg {color: #fff; padding: 30px 10px; font-size: 14px;}
-      .audio-time {font-size: 11px; font-weight: 600; opacity: .8; color: #fff; letter-spacing: .4px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, .15);}
-      .audio-bubble.loading .audio-progress-fill {background: linear-gradient(90deg, rgba(52, 183, 241, .3), rgba(52, 183, 241, .7), rgba(52, 183, 241, .3)); background-size: 200% 100%; animation: shimmer 1.5s ease-in-out infinite;}
-      .audio-bubble.dark {background: rgba(20, 20, 25, .85); border-color: rgba(255, 255, 255, .08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 4px 16px rgba(0, 0, 0, .4), 0 2px 4px rgba(0, 0, 0, .3);}
-      .audio-bubble.dark:hover {background: rgba(25, 25, 30, .9);}
-      .audio-bubble.dark .audio-progress-bar {background: rgba(255, 255, 255, .08);}
-      .audio-bubble.dark .audio-time {color: rgba(255, 255, 255, .9);}
       /* ============================================================
       ATTACHMENTS
       ============================================================ */
@@ -30597,8 +30618,6 @@
       @keyframes slideDown {from {transform: translateY(-100%); opacity: 0} to {transform: translateY(0); opacity: 1}}
       @keyframes pulse-select {0%, 100% {background: inherit} 50% {opacity: .7; transform: scale(1.02)}}
       @keyframes highlight-fade {0% {background: rgba(211, 47, 47, .3)} 100% {background: inherit}}
-      @keyframes gentle-pulse {0%, 100% {box-shadow: 0 4px 12px rgba(52, 183, 241, .5), 0 2px 6px rgba(52, 183, 241, .3)} 50% {box-shadow: 0 6px 16px rgba(52, 183, 241, .7), 0 3px 8px rgba(52, 183, 241, .5)}}
-      @keyframes shimmer {0% {background-position: -200% 0} 100% {background-position: 200% 0}}
       /* ============================================================
       RESPONSIVE
       ============================================================ */
@@ -30777,6 +30796,7 @@
       <div class="input-wrapper">
         <button id="emoji-open-btn" type="button"><span class="material-icons">sentiment_satisfied_alt</span></button>
         <textarea id="chat-input" placeholder="Mensagem" autocomplete="off" rows="1"></textarea>
+        <div class="rec-ind" id="rec-ind" hidden><span class="material-icons">mic</span><b id="rec-time">0:00</b><i></i><i></i><i></i></div>
         <button id="attachment-btn" type="button"><span class="material-icons">attach_file</span></button>
         <input type="file" id="doc-file-input" accept="*/*" multiple style="position:fixed; left:-9999px; top:0; width:1px; height:1px; opacity:0;">
         <button id="camera-btn" type="button"><span class="material-icons">photo_camera</span></button>
@@ -30824,8 +30844,8 @@
       <div class="custom-confirm-card">
         <p class="confirm-text">Eliminar mensagem?</p>
         <div class="confirm-buttons-stack">
-          <button onclick="resConfirm('todos')" class="btn-confirm-action">Eliminar para todos</button>
-          <button onclick="resConfirm('mim')" class="btn-confirm-action">Eliminar só para mim</button>
+          <button onclick="resConfirm('todos')" class="btn-confirm-action"><span class="material-icons">delete_forever</span>Eliminar para todos</button>
+          <button onclick="resConfirm('mim')" class="btn-confirm-action"><span class="material-icons">delete</span>Eliminar só para mim</button>
           <button onclick="resConfirm('cancel')" class="btn-confirm-cancel">Cancelar</button>
         </div>
       </div>
@@ -31516,7 +31536,8 @@
             mediaRecorder.start();
             isRecording = true;
             iconBtn.classList.add("recording-pulse");
-            inputMensage.placeholder = "🔴 A gravar... solte para enviar";
+            inputMensage.placeholder = "";
+            cbRecIndicator(true);
             if (inputBar) inputBar.style.backgroundColor = "#fff5f5";
           } catch (err) {
             console.error("Erro ao aceder ao microfone:", err);
@@ -31530,6 +31551,17 @@
           }
         }, 250);
       }
+      let recTimer = 0;
+      function cbRecIndicator(on) {
+        const box = document.getElementById('rec-ind'), t = document.getElementById('rec-time');
+        if (!box || !t) return;
+        clearInterval(recTimer);
+        box.hidden = !on;
+        if (!on) return;
+        const t0 = Date.now();
+        t.textContent = '0:00';
+        recTimer = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); t.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 500);
+      }
       function stopAudioLogic() {
         clearTimeout(recordTimeout);
         if (isRecording) {
@@ -31538,6 +31570,7 @@
           iconBtn.classList.remove("recording-pulse");
           inputMensage.placeholder = "Mensagem";
           if (inputBar) inputBar.style.backgroundColor = "";
+          cbRecIndicator(false);
         } else {
           inputMensage.placeholder = "Mensagem";
           if (inputBar) inputBar.style.backgroundColor = "";
@@ -33226,21 +33259,16 @@
             }
             case "audio": {
               const audioID = `audio-${msg.id || Date.now()}`;
-              finalContentHTML = `
-                <div class="audio-bubble">
-                  <div class="audio-play-btn" onclick="toggleAudio('${audioID}', this)">
-                    <span class="material-icons">play_arrow</span>
+              const bars = cbWaveBars(audioID);
+              finalContentHTML = `<div class="audio-bubble">
+                  <div class="audio-play-btn" onclick="event.stopPropagation(); toggleAudio('${audioID}', this)"><span class="material-icons">play_arrow</span></div>
+                  <div class="aw-col">
+                    <div class="aw" onclick="event.stopPropagation(); seekAudio(event, '${audioID}')"><div class="aw-bars">${bars}</div><div class="aw-play" id="fill-${audioID}"><div class="aw-bars">${bars}</div></div><span class="aw-dot"></span></div>
+                    <div class="aw-info"><span class="audio-time" id="time-${audioID}">0:00</span><button type="button" class="audio-speed" onclick="event.stopPropagation(); cycleAudioSpeed(this)">1x</button></div>
                   </div>
-                  <div class="audio-progress-container">
-                    <div class="audio-progress-bar" onclick="seekAudio(event, '${audioID}')">
-                      <div id="fill-${audioID}" class="audio-progress-fill"></div>
-                    </div>
-                    <div class="audio-time" id="time-${audioID}">0:00</div>
-                 </div>
-                 <button type="button" class="audio-speed" onclick="event.stopPropagation(); cycleAudioSpeed(this)">1x</button>
-                 <audio id="${audioID}" src="${msg.file_url}" ontimeupdate="updateProgress('${audioID}')" onended="resetAudioIcon('${audioID}')"></audio>
-                </div>
-              `;
+                  <div class="aw-av">${pollAvatarHTML(msg.n_int)}<span class="material-icons aw-mic">mic</span></div>
+                  <audio id="${audioID}" src="${msg.file_url}" preload="metadata" onloadedmetadata="cbAudioMeta('${audioID}')" ontimeupdate="updateProgress('${audioID}')" onended="resetAudioIcon('${audioID}')"></audio>
+                </div>`;
               break;
             }
             case "file": {
@@ -33647,6 +33675,7 @@
           icon.textContent = 'play_arrow';
         }
       }
+      const cbAudioFmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
       function updateProgress(id) {
         const audio = document.getElementById(id);
         const fill = document.getElementById(`fill-${id}`);
@@ -33655,15 +33684,51 @@
         if (!audio.duration || isNaN(audio.duration) || audio.duration === Infinity) return;
         const percent = (audio.currentTime / audio.duration) * 100;
         fill.style.width = percent + "%";
-        const mins = Math.floor(audio.currentTime / 60);
-        const secs = Math.floor(audio.currentTime % 60);
-        timeDisplay.textContent = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        fill.parentElement.style.setProperty('--p', percent + '%');   /* bolinha */
+        timeDisplay.textContent = cbAudioFmt(audio.paused && !audio.currentTime ? audio.duration : audio.currentTime);
       }
       function resetAudioIcon(id) {
         const icon = document.querySelector(`[onclick*="${id}"] .material-icons`);
         if (icon) icon.textContent = 'play_arrow';
         const fill = document.getElementById(`fill-${id}`);
-        if (fill) fill.style.width = "0%";
+        if (fill) { fill.style.width = "0%"; fill.parentElement.style.setProperty('--p', '0%'); }
+        const audio = document.getElementById(id), t = document.getElementById(`time-${id}`);
+        if (audio && t && isFinite(audio.duration)) t.textContent = cbAudioFmt(audio.duration);
+      }
+      /* ondas do áudio: alturas fixas por mensagem (sempre iguais para a mesma mensagem) */
+      function cbWaveBars(seed) {
+        let h = 0;
+        for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        let out = '';
+        for (let i = 0; i < 30; i++) { h = (h * 1103515245 + 12345) >>> 0; out += `<i style="height:${25 + ((h >>> 16) % 76)}%"></i>`; }
+        return out;
+      }
+      /* os áudios gravados no telemóvel (webm) chegam sem duração: obriga o browser a calculá-la */
+      function fixAudioDuration(audio) {
+        return new Promise(resolve => {
+          if (isFinite(audio.duration) && audio.duration > 0) return resolve();
+          if (audio.readyState < 1) { audio.addEventListener('loadedmetadata', () => fixAudioDuration(audio).then(resolve), {once: true}); audio.load(); return; }
+          const end = () => { clearTimeout(t); audio.removeEventListener('durationchange', chk); try { audio.currentTime = 0; } catch (_) {} resolve(); };
+          const chk = () => { if (isFinite(audio.duration)) end(); };
+          const t = setTimeout(end, 4000);
+          audio.addEventListener('durationchange', chk);
+          audio.currentTime = 1e101;
+        });
+      }
+      /* duração no balão antes de tocar, como no WhatsApp */
+      function cbAudioMeta(id) {
+        const audio = document.getElementById(id);
+        if (!audio || audio.dataset.meta) return;
+        audio.dataset.meta = '1';
+        fixAudioDuration(audio).then(() => { const t = document.getElementById(`time-${id}`); if (t && audio.paused && isFinite(audio.duration)) t.textContent = cbAudioFmt(audio.duration); });
+      }
+      /* tocar na onda: salta para esse ponto */
+      async function seekAudio(e, id) {
+        const audio = document.getElementById(id), box = e.currentTarget;
+        if (!audio || !box) return;
+        const r = box.getBoundingClientRect(), x = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1);
+        if (!isFinite(audio.duration)) await fixAudioDuration(audio);
+        if (isFinite(audio.duration)) { audio.currentTime = x * audio.duration; updateProgress(id); }
       }
       /* ============================ OPEN CHAT ============================ */
       /* saída INEM (Central): campos arrumados, prioridade a cor e GPS como ligação; sem dados -> texto simples */
@@ -34384,7 +34449,7 @@
           }
           const btnTodos = modal.querySelector('.btn-confirm-action');
           if (btnTodos) {
-            btnTodos.style.display = allMine ? 'block' : 'none';
+            btnTodos.style.display = allMine ? '' : 'none';
           }
           modal.style.display = 'flex';
         }
@@ -36214,7 +36279,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v22.98 - 2026-12-10 - Chat: editada por baixo das horas; Novo grupo e Nova comunidade no botao + de Contactos';
+  window.CB360_BUILD='v22.99 - 2026-12-11 - Chat: janelas com cabecalho e rodape proprios; eliminar com icones; a gravar com micro a piscar; audio como no WhatsApp';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
