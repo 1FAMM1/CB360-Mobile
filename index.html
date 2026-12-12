@@ -2955,6 +2955,14 @@
       .btn-back:active {transform: scale(0.97);}
       .btn-back .material-icons {font-size: 18px; color: var(--red-icon);}
       .month-badge {cursor: default;}
+      /* seletor de ano de janeiro: só em dezembro e só quando a escala de janeiro do ano seguinte já foi emitida */
+      .btn-back-row {flex-wrap: wrap;}
+      .year-sel {flex-basis: 100%; display: flex; justify-content: center; gap: 0; margin: 4px 0 2px;}
+      .year-sel[hidden] {display: none;}
+      .year-sel button {border: 1px solid var(--border); background: var(--surface); color: var(--txt-2); padding: 7px 22px; font: 600 14px 'Inter', sans-serif; cursor: pointer;}
+      .year-sel button:first-child {border-radius: var(--r-sm) 0 0 var(--r-sm);}
+      .year-sel button:last-child {border-radius: 0 var(--r-sm) var(--r-sm) 0; border-left: 0;}
+      .year-sel button.on {background: var(--red); border-color: var(--red); color: #fff;}
       .month-badge:hover {background: var(--surface);}
       .month-badge:active {transform: none;}
       /* ============================================================
@@ -3105,6 +3113,7 @@
               <span id="selectedMonthIcon" class="material-icons"></span>
               <span id="selectedMonthName"></span>
             </div>
+            <div id="yearSel" class="year-sel" hidden></div>
           </div>
         </div>
       </div>
@@ -3294,15 +3303,11 @@
           console.error('Erro silencioso:', err);
         }
       }    
+      /* janeiro: ano escolhido no seletor (só existe em dezembro); nos outros casos é o ano corrente */
+      let janYear = null, janKeep = false;
       function getWorkYear(targetMonthIndex) {
-        const now = new Date();
-        const currentYear = now.getFullYear();
-        const currentMonth = now.getMonth();
-        const currentDay = now.getDate();
-        if (currentMonth === 11 && currentDay >= 27 && targetMonthIndex === 0) {
-          return currentYear + 1;
-        }
-        return currentYear;
+        if (targetMonthIndex === 0 && janYear) return janYear;
+        return new Date().getFullYear();
       }
       /* ===================== GENERIC DATA LOADER ===================== */
       async function loadMonthData(config, monthIndex) {
@@ -4418,6 +4423,8 @@
         function resetToMonthsView() {
           currentFetchRequestId++;
           selectedMonth = null;
+          janYear = null;
+          document.getElementById("yearSel").hidden = true;
           document.querySelectorAll(".scales-btn").forEach(b => b.classList.remove("selected"));
           hideBackButtonInstant();
           hideAllServiceCards();
@@ -4433,6 +4440,13 @@
         requestAnimationFrame(() => applyMonthsCentering());
         window.addEventListener("resize", () => {
           if (selectedMonth === null) applyMonthsCentering();
+        });
+        document.getElementById("yearSel").addEventListener("click", e => {
+          const b = e.target.closest("button[data-y]");
+          if (!b || Number(b.dataset.y) === janYear) return;
+          janYear = Number(b.dataset.y);
+          janKeep = true;
+          document.querySelector('.scales-btn[data-month="0"]').click();
         });
         document.querySelectorAll(".scales-btn").forEach(btn => {
           btn.addEventListener("click", async () => {
@@ -4464,6 +4478,26 @@
             await toggleMobileMonthLayout(true);
             hideAllServiceCards();
             if (requestId !== currentFetchRequestId) return;
+            /* dezembro + janeiro: se a escala de janeiro do ano seguinte já foi emitida, abre nesse ano e mostra o seletor para ver o ano corrente */
+            const yearSel = document.getElementById("yearSel");
+            yearSel.hidden = true;
+            if (month === 0 && new Date().getMonth() === 11) {
+              const y = new Date().getFullYear();
+              if (!janKeep) {
+                janYear = y + 1;
+                const nx = await isMonthScaleValidated(0);
+                if (requestId !== currentFetchRequestId) return;
+                janYear = nx.validated ? y + 1 : y;
+                yearSel.dataset.both = nx.validated ? '1' : '';
+              }
+              janKeep = false;
+              if (yearSel.dataset.both) {
+                yearSel.innerHTML = [y, y + 1].map(v => `<button type="button" data-y="${v}" class="${v === janYear ? 'on' : ''}">${v}</button>`).join('');
+                yearSel.hidden = false;
+              }
+            } else if (month === 0) {
+              janYear = null;
+            }
             const validation = await isMonthScaleValidated(month);
             if (requestId !== currentFetchRequestId) return;
             btnBackWrapper.classList.add("show");
@@ -36770,7 +36804,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.10 - 2026-12-11 - Chat: janela de conteudos com cabecalho e rodape em faixa';
+  window.CB360_BUILD='v23.12 - 2026-12-12 - Escalas Profissional: em dezembro, seletor 2026/2027 em janeiro quando a escala do ano seguinte ja esta emitida';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
