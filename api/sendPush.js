@@ -82,6 +82,24 @@
         } else {
           query = query.eq('n_int', parseInt(recipient, 10));
         }    
+        /* silenciados (SQL 119: muted_until vazio = sempre; já passado = não conta), nas privadas e no Geral.
+           Os grupos já vêm filtrados do Supabase. As mensagens da Central (saídas INEM) e os avisos chegam sempre. */
+        const k0 = v => String(v ?? '').replace(/^0+/, '');
+        const fromCentral = String(body.chat_as || '') === 'central' || k0(senderNint) === '9999';
+        const stillMuted = m => !m.muted_until || new Date(m.muted_until).getTime() > Date.now();
+        if (!isAviso && !fromCentral && !isGroup) {
+          if (recipient === 'geral') {
+            const { data: mutes } = await supabase.from('user_mutes').select('muter_nint, muted_until').eq('corp_oper_nr', corp).eq('muted_nint', 'geral');
+            const off = (mutes || []).filter(stillMuted).map(m => parseInt(m.muter_nint, 10)).filter(n => Number.isFinite(n));
+            if (off.length) query = query.not('n_int', 'in', `(${off.join(',')})`);
+          } else {
+            const me = k0(senderNint), variants = [...new Set([me, me.padStart(2, '0'), me.padStart(3, '0'), me.padStart(4, '0')])];
+            const { data: mutes } = await supabase.from('user_mutes').select('muter_nint, muted_until').eq('corp_oper_nr', corp).in('muted_nint', variants);
+            if ((mutes || []).some(m => k0(m.muter_nint) === k0(recipient) && stillMuted(m))) {
+              return res.status(200).json({ success: true, info: 'Conversa silenciada por quem recebe.' });
+            }
+          }
+        }
         const { data: subs, error } = await query;
         if (error) throw error;
         if (!subs || subs.length === 0) {
