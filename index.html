@@ -31023,6 +31023,24 @@
       /* conversas fixadas e arquivadas (só neste telemóvel) */
       .contact .pin-ico {font-size: 16px; color: var(--txt-3, #888); transform: rotate(45deg);}
       .contact.archived-hidden {display: none !important;}
+      /* lista por secções (Fixadas, Conversas recentes, Grupos, Contactos) e última mensagem de cada conversa */
+      .list-sec {padding: 12px 18px 6px; font-size: 11.5px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--red); background: var(--bg); display: flex; align-items: center; gap: 6px;}
+      .list-sec .material-icons {font-size: 15px;}
+      .list-sec i {font-style: normal; font-weight: 600; letter-spacing: 0; color: var(--txt-3);}
+      .contact-right {flex-wrap: wrap; justify-content: flex-end; max-width: 110px;}
+      .contact-right .lm-time {flex-basis: 100%; text-align: right; font-size: 11.5px; color: var(--txt-3); white-space: nowrap;}
+      .contact:has(.unread-badge) .lm-time {color: #16a34a; font-weight: 700;}
+      .contact .nint.lm {white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      /* imagem do grupo (editor) */
+      .grp-photo {display: flex; align-items: center; gap: 14px;}
+      .grp-photo[hidden] {display: none;}
+      .grp-photo-av {width: 64px; height: 64px; border-radius: 50%; flex: none; overflow: hidden; background: linear-gradient(135deg, #455a64, #263238); color: #fff; display: flex; align-items: center; justify-content: center;}
+      .grp-photo-av img {width: 100%; height: 100%; object-fit: cover;}
+      .grp-photo-av .material-icons {font-size: 30px;}
+      .grp-photo-btns {display: flex; flex-wrap: wrap; gap: 8px;}
+      .grp-photo-btns button {border: 1px solid var(--border); background: var(--surface-2); color: var(--txt-1); border-radius: 10px; padding: 8px 12px; font: 600 13px inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;}
+      .grp-photo-btns button .material-icons {font-size: 18px; color: var(--red);}
+      .grp-photo-btns button[hidden] {display: none;}
       .archived-row {display: flex; align-items: center; gap: 12px; padding: 12px 18px; color: var(--txt-2, #555); font-weight: 600; cursor: pointer; border-top: 1px solid var(--border, #eee);}
       /* velocidade do áudio (1x / 1,5x / 2x) */
       /* deslizar para responder */
@@ -31438,6 +31456,14 @@
     <div id="group-editor-overlay" class="custom-confirm-overlay" style="display:none; z-index: 9000;">
       <div class="custom-confirm-card grp-card">
         <h3 id="grp-title">Novo grupo</h3>
+        <div class="grp-photo" id="grp-photo" hidden>
+          <div class="grp-photo-av" id="grp-photo-av"><span class="material-icons">groups</span></div>
+          <div class="grp-photo-btns">
+            <button type="button" id="grp-photo-pick"><span class="material-icons">add_a_photo</span>Escolher imagem</button>
+            <button type="button" id="grp-photo-del" hidden><span class="material-icons">delete</span>Tirar</button>
+          </div>
+          <input type="file" id="grp-photo-file" accept="image/*" hidden>
+        </div>
         <input type="text" id="grp-name" maxlength="60" placeholder="Nome do grupo" autocomplete="off">
         <label class="grp-sw"><input type="checkbox" id="grp-avisos"><div><b>Grupo de avisos</b><span>Só os administradores escrevem; os outros membros leem e reagem.</span></div></label>
         <input type="text" id="grp-search" placeholder="Procurar elemento…" autocomplete="off">
@@ -32728,8 +32754,9 @@
         div.addEventListener('touchmove', () => clearTimeout(pressTimer));
         div.addEventListener('contextmenu', e => { e.preventDefault(); openContactMenu(g.ref, g.name); });
         const draft = localStorage.getItem(`draft_${g.ref}`);
+        const gPhoto = /^https:\/\//i.test(g.photo_url || '') ? g.photo_url : '';
         div.innerHTML = `
-          <div class="contact-avatar group"><span class="material-icons">groups</span></div>
+          <div class="contact-avatar group">${gPhoto ? `<img src="${escapeHTML(gPhoto)}" alt="">` : '<span class="material-icons">groups</span>'}</div>
           <div class="contact-info">
             <div class="name">${escapeHTML(g.name)}</div>
             ${draft ? `<div class="draft-preview">Rascunho: ${escapeHTML(draft)}</div>` : `<div class="nint">${g.only_admins_write ? '<span class="grp-tag"><span class="material-icons">campaign</span>Avisos</span>' : ''}${groupMembersLabel(g)}</div>`}
@@ -32789,6 +32816,9 @@
         document.getElementById('grp-name').value = g ? g.name : '';
         document.getElementById('grp-search').value = '';
         document.getElementById('grp-delete').style.display = g ? 'inline-block' : 'none';
+        grpPhotoFile = null; grpPhotoRemove = false;
+        grpPhotoShow(g && /^https:\/\//i.test(g.photo_url || '') ? g.photo_url : '');
+        document.getElementById('grp-photo').hidden = !!(g && g.is_announce);
         grpRenderList();
         document.getElementById('group-editor-overlay').style.display = 'flex';
         setTimeout(() => document.getElementById('grp-name').focus(), 50);
@@ -33059,7 +33089,7 @@
         if (i >= 0) list.splice(i, 1); else list.push(ref);
         convSet(kind, list);
         if (kind === 'archived' && i < 0) convSet('pinned', convGet('pinned').filter(x => x !== ref));   /* arquivar desafixa */
-        loadContacts().then(() => applyPresenceState && applyPresenceState());
+        arrangeContactList();   /* só reorganiza as linhas que já estão no ecrã: não volta a pedir os contactos */
       }
       function cbSetupContactsAdd() {
         const btn = document.getElementById('contacts-add-btn'), menu = document.getElementById('contacts-add-menu');
@@ -33073,30 +33103,129 @@
         menu.querySelector('[data-k="com"]').onclick = () => { menu.hidden = true; openCommunityEditor(); };
         document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn) menu.hidden = true; });
       }
-      function applyPinArchive(listEl) {
-        const pinned = convGet('pinned'), archived = convGet('archived');
-        listEl.querySelector('.archived-row')?.remove();
-        [...pinned].reverse().forEach(ref => {
-          const el = listEl.querySelector(`.contact[data-nint="${CSS.escape(ref)}"]:not(.community-sub)`);
-          if (!el) return;
-          listEl.insertBefore(el, listEl.firstChild);
-          const right = el.querySelector('.contact-right');
-          if (right && !right.querySelector('.pin-ico')) right.insertAdjacentHTML('afterbegin', '<span class="material-icons pin-ico">push_pin</span>');
+      /* ===================== LISTA POR SECÇÕES =====================
+         Chat Geral e Central no topo; depois Fixadas, Conversas recentes (a mais recente primeiro, com a última mensagem),
+         Grupos sem conversa, Contactos sem conversa e, no fim, as Arquivadas. Só move as linhas: nada volta a ser pedido. */
+      window.cbLastMsg = {};   /* conversa -> {id, at, text} */
+      const lmKey = ref => isSharedRef(String(ref)) ? String(ref) : nintKey(ref);
+      function cbConvRefOf(m) {
+        const r = String(m.recipient_nint || '');
+        if (isSharedRef(r)) return r;
+        const me = nintKey(currentUserNint);
+        if (nintKey(m.n_int) === me) return r;
+        if (nintKey(r) === me) return String(m.n_int);
+        return null;
+      }
+      function cbMsgPreview(m, ref) {
+        if (m.deleted_at) return '🚫 Mensagem apagada';
+        const t = String(m.message_type || 'text');
+        let txt;
+        if (t === 'image') txt = '📷 Fotografia';
+        else if (t === 'audio') txt = '🎤 Áudio';
+        else if (t === 'file') txt = /\.(mp4|m4v|mov|webm|3gp|3gpp|mkv)$/i.test(m.file_name || '') ? '🎥 Vídeo' : `📄 ${m.file_name || 'Documento'}`;
+        else if (t === 'poll') txt = '📊 Sondagem';
+        else if (t === 'location') txt = '📍 Localização';
+        else if (t === 'loc_req') txt = '📍 Pedido de localização';
+        else txt = String(m.message || '').replace(/\s+/g, ' ').trim() || 'Mensagem';
+        const mine = nintKey(m.n_int) === nintKey(currentUserNint);
+        if (mine) return `Tu: ${txt}`;
+        if (isSharedRef(String(ref))) return `${String(m.abv_name || '').split(' ')[0] || chatNameOf(m.n_int)}: ${txt}`;
+        return txt;
+      }
+      function cbNoteLastMsg(m) {
+        const ref = cbConvRefOf(m);
+        if (!ref) return false;
+        const k = lmKey(ref), at = new Date(m.created_at || Date.now()).getTime(), cur = window.cbLastMsg[k];
+        if (cur && cur.at > at && cur.id !== m.id) return false;
+        window.cbLastMsg[k] = {id: m.id, at, text: cbMsgPreview(m, ref)};
+        return true;
+      }
+      async function cbLoadLastMsgs() {
+        const shared = ['geral'].concat(Object.keys(window.cbGroups || {})).map(r => `"${r}"`).join(',');
+        const {data, error} = await supabaseClient.from('chat_messages')
+          .select('id, n_int, recipient_nint, message, message_type, file_name, abv_name, created_at, deleted_at')
+          .eq('corp_oper_nr', localStorage.getItem("currentCorpOperNr"))
+          .or(`n_int.eq.${currentUserNint},recipient_nint.eq.${currentUserNint},recipient_nint.in.(${shared})`)
+          .order('created_at', {ascending: false}).limit(600);
+        if (error) return console.error('Últimas mensagens:', error);
+        window.cbLastMsg = {};
+        [...(data || [])].reverse().forEach(cbNoteLastMsg);
+      }
+      function lmTime(ms) {
+        const d = new Date(ms), now = new Date(), p = n => String(n).padStart(2, '0');
+        const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+        const diff = Math.round((day(now) - day(d)) / 86400000);
+        if (diff <= 0) return `${p(d.getHours())}:${p(d.getMinutes())}`;
+        if (diff === 1) return 'Ontem';
+        if (diff < 7) return ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][d.getDay()];
+        return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)}`;
+      }
+      function lmPaint(el, lm) {
+        const right = el.querySelector('.contact-right'), base = el.querySelector('.contact-info .nint');
+        if (base && base.dataset.sub0 === undefined) base.dataset.sub0 = base.innerHTML;
+        if (base) {
+          base.classList.toggle('lm', !!lm);
+          base.innerHTML = lm ? escapeHTML(lm.text) : base.dataset.sub0;
+        }
+        let t = right && right.querySelector('.lm-time');
+        if (lm && right) {
+          if (!t) { t = document.createElement('span'); t.className = 'lm-time'; right.insertBefore(t, right.firstChild); }
+          t.textContent = lmTime(lm.at);
+        } else if (t) t.remove();
+      }
+      function arrangeContactList(listEl) {
+        listEl = listEl || document.getElementById("contact-list");
+        if (!listEl) return;
+        listEl.querySelectorAll(':scope > .list-sec, :scope > .archived-row').forEach(x => x.remove());
+        /* blocos: cada linha com as linhas das comunidades que estão por baixo dela */
+        const blocks = [];
+        [...listEl.children].forEach(el => {
+          if (!el.classList.contains('contact')) return;
+          if (el.classList.contains('community-sub') && blocks.length) { blocks[blocks.length - 1].els.push(el); return; }
+          if (el.dataset.ord === undefined) el.dataset.ord = String(blocks.length);
+          blocks.push({el, els: [el], key: el.dataset.nint || ''});
         });
-        let n = 0;
-        archived.forEach(ref => {
-          const el = listEl.querySelector(`.contact[data-nint="${CSS.escape(ref)}"]:not(.community-sub)`);
-          if (!el) return;
-          n++;
-          el.classList.toggle('archived-hidden', !showArchived);
+        const pinned = convGet('pinned'), archived = new Set(convGet('archived'));
+        const fixed = [], pins = [], recent = [], groups = [], people = [], arch = [];
+        blocks.forEach(b => {
+          const k = b.key, lm = window.cbLastMsg[lmKey(k)] || null;
+          b.lm = lm;
+          b.el.querySelector('.pin-ico')?.remove();
+          lmPaint(b.el, lm);
+          if (k === 'geral' || nintKey(k) === '9999') fixed.push(b);
+          else if (archived.has(k)) arch.push(b);
+          else if (pinned.includes(k)) pins.push(b);
+          else if (lm) recent.push(b);
+          else if (isSharedRef(k) || b.el.classList.contains('community-row')) groups.push(b);
+          else people.push(b);
         });
-        if (n) {
+        fixed.sort((a, b) => (a.key === 'geral' ? 0 : 1) - (b.key === 'geral' ? 0 : 1));
+        pins.sort((a, b) => pinned.indexOf(a.key) - pinned.indexOf(b.key));
+        recent.sort((a, b) => b.lm.at - a.lm.at);
+        const byOrd = (a, b) => Number(a.el.dataset.ord) - Number(b.el.dataset.ord);
+        groups.sort(byOrd); people.sort(byOrd); arch.sort(byOrd);
+        pins.forEach(b => {
+          const right = b.el.querySelector('.contact-right');
+          if (right) right.insertAdjacentHTML('beforeend', '<span class="material-icons pin-ico">push_pin</span>');
+        });
+        const frag = document.createDocumentFragment();
+        const head = (title, n, icon) => { const h = document.createElement('div'); h.className = 'list-sec'; h.innerHTML = `${icon ? `<span class="material-icons">${icon}</span>` : ''}${title}${n ? ` <i>· ${n}</i>` : ''}`; frag.appendChild(h); };
+        const put = list => list.forEach(b => b.els.forEach(e => { e.classList.remove('archived-hidden'); frag.appendChild(e); }));
+        put(fixed);
+        if (pins.length) { head('Fixadas', 0, 'push_pin'); put(pins); }
+        if (recent.length) { head('Conversas recentes'); put(recent); }
+        if (groups.length) { head('Grupos', groups.length); put(groups); }
+        if (people.length) { head('Contactos', people.length); put(people); }
+        if (arch.length) {
           const row = document.createElement('div');
           row.className = 'archived-row';
-          row.innerHTML = `<span class="material-icons">${showArchived ? 'unarchive' : 'archive'}</span>${showArchived ? 'Esconder arquivadas' : `Arquivadas (${n})`}`;
-          row.onclick = () => { showArchived = !showArchived; applyPinArchive(listEl); };
-          listEl.appendChild(row);
+          row.innerHTML = `<span class="material-icons">${showArchived ? 'unarchive' : 'archive'}</span>${showArchived ? 'Esconder arquivadas' : `Arquivadas (${arch.length})`}`;
+          row.onclick = () => { showArchived = !showArchived; arrangeContactList(listEl); };
+          frag.appendChild(row);
+          put(arch);
+          arch.forEach(b => b.els.forEach(e => e.classList.toggle('archived-hidden', !showArchived)));
         }
+        listEl.appendChild(frag);
       }
       /* ---------- editor de comunidade (SQL 106) ---------- */
       let comEditing = null, comGroups = new Set(), comAdmins = new Set();
@@ -33196,6 +33325,63 @@
         updateUnreadBadges();
         if (typeof applyPresenceState === 'function') applyPresenceState();
       }
+      /* ---------- imagem do grupo (SQL 118): quadrada, 512 px, no cb_files em <corporação>/g<id>/ ---------- */
+      let grpPhotoFile = null, grpPhotoRemove = false, grpPhotoPreview = null;
+      function grpPhotoShow(url) {
+        const av = document.getElementById('grp-photo-av');
+        if (grpPhotoPreview) { URL.revokeObjectURL(grpPhotoPreview); grpPhotoPreview = null; }
+        av.innerHTML = url ? `<img src="${escapeHTML(url)}" alt="">` : '<span class="material-icons">groups</span>';
+        document.getElementById('grp-photo-del').hidden = !url;
+      }
+      function grpPhotoSquare(file) {
+        return new Promise((resolve, reject) => {
+          const u = URL.createObjectURL(file), img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(u);
+            const side = Math.min(img.width, img.height), out = Math.min(512, side);
+            const c = document.createElement('canvas');
+            c.width = c.height = out;
+            c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out);
+            c.toBlob(b => b ? resolve(b) : reject(new Error('Não foi possível preparar a imagem.')), 'image/jpeg', 0.85);
+          };
+          img.onerror = () => { URL.revokeObjectURL(u); reject(new Error('Ficheiro de imagem inválido.')); };
+          img.src = u;
+        });
+      }
+      async function grpPhotoSave(gid) {
+        let url = null;
+        if (grpPhotoFile) {
+          const corp = localStorage.getItem("currentCorpOperNr");
+          const path = `${corp}/g${gid}/grupo_${Date.now()}.jpg`;
+          const {error: eUp} = await supabaseClient.storage.from('cb_files').upload(path, grpPhotoFile, {contentType: 'image/jpeg'});
+          if (eUp) throw eUp;
+          url = supabaseClient.storage.from('cb_files').getPublicUrl(path).data.publicUrl;
+        }
+        const {error} = await supabaseClient.rpc('cb360_chat_group_photo', {p_id: Number(gid), p_url: url, p_as_central: false});
+        if (error) throw error;
+        grpPhotoFile = null; grpPhotoRemove = false;
+      }
+      document.getElementById('grp-photo-pick')?.addEventListener('click', () => document.getElementById('grp-photo-file').click());
+      document.getElementById('grp-photo-file')?.addEventListener('change', async e => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        try {
+          grpPhotoFile = await grpPhotoSquare(f);
+          grpPhotoRemove = false;
+          grpPhotoShow('');
+          grpPhotoPreview = URL.createObjectURL(grpPhotoFile);
+          document.getElementById('grp-photo-av').innerHTML = `<img src="${grpPhotoPreview}" alt="">`;
+          document.getElementById('grp-photo-del').hidden = false;
+        } catch (err) {
+          showSystemWarning('grupo_imagem', 'Imagem inválida', err.message || 'Escolha outra imagem.');
+        }
+      });
+      document.getElementById('grp-photo-del')?.addEventListener('click', () => {
+        grpPhotoFile = null;
+        grpPhotoRemove = !!(grpEditing && grpEditing.photo_url);
+        grpPhotoShow('');
+      });
       async function saveGroupEditor() {
         const name = (document.getElementById('grp-name').value || '').trim();
         if (!name) return showSystemWarning('grupo_nome', 'Nome em falta', 'Escreva o nome do grupo.');
@@ -33208,8 +33394,12 @@
         const {data: gid, error} = await supabaseClient.rpc('cb360_chat_group_save', {
           p_id: grpEditing ? grpEditing.id : null, p_name: name, p_members: Array.from(grpSelected), p_as_central: false,
           p_admins: admins, p_only_admins: document.getElementById('grp-avisos').checked});
+        if (error) { btn.disabled = false; return showSystemWarning('grupo_erro', 'Não foi possível guardar', error.message || 'Erro ao guardar o grupo.'); }
+        if (grpPhotoFile || grpPhotoRemove) {
+          try { await grpPhotoSave(gid); }
+          catch (e) { showSystemWarning('grupo_imagem', 'Imagem não guardada', 'O grupo foi guardado, mas a imagem não: ' + (e.message || e)); }
+        }
         btn.disabled = false;
-        if (error) return showSystemWarning('grupo_erro', 'Não foi possível guardar', error.message || 'Erro ao guardar o grupo.');
         const wasNew = !grpEditing;
         closeGroupEditor();
         await reloadChatList();
@@ -33406,7 +33596,8 @@
         blockedSetCache = blockedSet;
         mutedSetCache = mutedSet;
         muteGeralCache = muteGeral;
-        applyPinArchive(listEl);
+        await cbLoadLastMsgs();
+        arrangeContactList(listEl);
       }
       function renderContactStatus(nint, {
         blocked,
@@ -33517,11 +33708,10 @@
       }
       /* ====================== BACK TO CONTACT LIST ======================= */
       function goBackToMain(fromPop) {
-        // Botão "Voltar" da app: recua no histórico (em vez de empilhar nova entrada);
-        // o popstate resultante volta a chamar esta função com fromPop = true.
-        if (fromPop !== true && history.state && history.state.cbChat) {
-          history.back();
-          return;
+        /* Botão "Voltar" da app: recua no histórico do shell (a entrada "conversa aberta" é do shell, não desta página);
+           o shell chama window.__cbSubPop, que volta aqui com fromPop = true. */
+        if (fromPop !== true) {
+          try { if (window.parent.__cbSubBack && window.parent.__cbSubBack()) return; } catch (_) {}
         }
         if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
           navigator.serviceWorker.controller.postMessage({
@@ -33589,11 +33779,10 @@
         updateUnreadBadges();
         applyPresenceState();
       }
-      window.addEventListener('popstate', (event) => {
-        if (currentChat && currentChat !== 'null') {
-          goBackToMain(true);
-        }
-      });
+      /* Voltar (do telemóvel ou da app) com uma conversa aberta: o shell chama esta função */
+      window.__cbSubPop = () => {
+        if (currentChat && currentChat !== 'null') goBackToMain(true);
+      };
       /* ======================== SCROLL TO BOTTOM ========================= */
       function scrollToBottom(forceImmediate = false) {
         const messagesEl = document.getElementById("messages");
@@ -34476,12 +34665,10 @@
         document.getElementById('typing-bubble')?.remove();
         currentChat = String(n_int);
         currentChatName = name;
-        // Uma única entrada de histórico para "chat aberto": ao mudar de chat substitui, não empilha
-        if (history.state && history.state.cbChat) {
-          history.replaceState({ cbChat: true }, '', `?chatId=${currentChat}`);
-        } else {
-          history.pushState({ cbChat: true }, '', `?chatId=${currentChat}`);
-        }
+        /* Uma única entrada de histórico para "conversa aberta", criada no shell (__cbSubPush; ao mudar de conversa não empilha).
+           Criada aqui dentro, a entrada ficava sem toque do utilizador quando a conversa abria por uma notificação,
+           e o Chrome salta essas entradas no Voltar: voltava à página anterior em vez da lista de contactos. */
+        try { if (window.parent.__cbSubPush) window.parent.__cbSubPush(); } catch (_) {}
         if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
           navigator.serviceWorker.controller.postMessage({
             type: 'SET_ACTIVE_CHAT',
@@ -35298,10 +35485,9 @@
         const img = info.querySelector('.ch-av img');
         if (img) {
           const letter = () => { const box = img.parentNode; if (!box) return; img.remove(); box.style.backgroundColor = 'var(--red)'; box.textContent = String(name || '?').trim().charAt(0).toUpperCase(); };
-          img.removeAttribute('src');
           img.onerror = letter;
-          if (img.dataset.photo) mobileLoadPhoto(img, img.dataset.photo).then(() => { if (!img.getAttribute('src')) letter(); });
-          else letter();
+          if (img.dataset.photo) { img.removeAttribute('src'); mobileLoadPhoto(img, img.dataset.photo).then(() => { if (!img.getAttribute('src')) letter(); }); }
+          else if (!img.getAttribute('src')) letter();   /* imagem do grupo: endereço público, fica como está */
         }
       }
       /* fim da conversa: botão ⌄⌄ quando se sobe; conta as mensagens que chegam entretanto */
@@ -35542,6 +35728,7 @@
             filter: `corp_oper_nr=eq.${currentCorp}`
           }, async (payload) => {
             let msg = payload.new;
+            if (cbNoteLastMsg(msg)) arrangeContactList();
             if (msg.reply_to_message_id) {
               const {
                 data: replyData
@@ -35611,6 +35798,8 @@
             filter: `corp_oper_nr=eq.${currentCorp}`
           }, payload => {
             const msg = payload.new;
+            { const ref = cbConvRefOf(msg), lm = ref && window.cbLastMsg[lmKey(ref)];
+              if (lm && lm.id === msg.id) { lm.text = cbMsgPreview(msg, ref); arrangeContactList(); } }
             if (msg.message_type === 'poll' && msg.payload) refreshPollEl(msg);   /* votos de outros */
             if (currentChat && currentChat !== 'null' && msgInCurrentChat(msg) && (msg.pinned_at || String(msg.id) === String(pinnedMsgId))) refreshPinned();
             if (msg.message_type === 'inem' && msg.ack_at) inemAckDone(msg.id, msg.ack_at);   /* confirmado noutro aparelho */
@@ -37148,7 +37337,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.15 - 2026-12-13 - Analise de Perigo: icones do ceu animados e cartao da meteorologia com o ceu da hora do dia';
+  window.CB360_BUILD='v23.17 - 2026-12-13 - Chat: lista por seccoes com a ultima mensagem, sem recarregar ao fixar/arquivar; imagem do grupo';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
