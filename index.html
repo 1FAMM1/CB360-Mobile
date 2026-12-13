@@ -30882,6 +30882,76 @@
       /* localização (SQL 116): mapa (OpenStreetMap), precisão e "Abrir no mapa"; pedido da Central com botão */
       /* cartão de contacto partilhado */
       .fmt-code {font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; background: rgba(127,127,127,.18); padding: 0 4px; border-radius: 4px;}
+      /* escolher o período de silêncio */
+      .mp-card {display: flex; flex-direction: column; gap: 8px; max-width: 340px;}
+      .mp-card h3 {margin: 0; font-size: 17px;}
+      .mp-card p {margin: 0 0 6px; font-size: 13.5px; color: var(--txt-2);}
+      .mp-card button {display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--txt-1); border-radius: 12px; padding: 12px 14px; font-weight: 600; font-size: 15px; font-family: inherit; cursor: pointer; text-align: left;}
+      .mp-card button .material-icons {color: var(--red); font-size: 21px;}
+      .mp-card button.on {border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red);}
+      .mp-card .mp-cancel {justify-content: center; color: var(--red); background: none; border: 0; margin-top: 2px;}
+      #bc-overlay .bc-tools {display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--txt-2);}
+      #bc-overlay .bc-tools button {border: 0; background: none; color: var(--red); font-weight: 700; font-size: 12.5px; font-family: inherit; cursor: pointer;}
+      #bc-overlay .bc-list {flex: 1; min-height: 120px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px;}
+      #bc-overlay .bc-item {display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 14.5px;}
+      #bc-overlay .bc-item input {width: 18px; height: 18px; accent-color: var(--red);}
+      #bc-overlay .bc-item span {flex: 1;}
+      #bc-overlay .bc-item small {color: var(--txt-3);}
+      #bc-overlay textarea {border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 15px; font-family: inherit; background: var(--bg); color: var(--txt-1); resize: none; outline: none;}
+      #bc-overlay textarea:focus {border-color: var(--red);}
+      #bc-overlay .bc-card {height: 82vh;}
+      /* editor de foto (antes de enviar) */
+      .pe-ov {position: fixed; inset: 0; z-index: 100000; background: #0f1117; color: #fff; display: flex; flex-direction: column;
+              padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px calc(env(safe-area-inset-bottom, 0px) + 10px);}
+      .pe-top {display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px;}
+      .pe-top button, .pe-tools button {border: 0; background: none; color: #fff; width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer;}
+      .pe-tools {display: flex; gap: 4px;}
+      .pe-tools button.on {background: rgba(255,255,255,.2);}
+      .pe-tools button:disabled {opacity: .35;}
+      .pe-stage {flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden;}
+      .pe-cv {max-width: 100%; max-height: 100%; touch-action: none; display: block;}
+      .pe-crop {position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,.55); touch-action: none; cursor: move;}
+      .pe-crop[hidden] {display: none;}
+      .pe-crop i {position: absolute; width: 22px; height: 22px; border: 4px solid #fff;}
+      .pe-crop i[data-h="nw"] {left: -5px; top: -5px; border-right: 0; border-bottom: 0;}
+      .pe-crop i[data-h="ne"] {right: -5px; top: -5px; border-left: 0; border-bottom: 0;}
+      .pe-crop i[data-h="sw"] {left: -5px; bottom: -5px; border-right: 0; border-top: 0;}
+      .pe-crop i[data-h="se"] {right: -5px; bottom: -5px; border-left: 0; border-top: 0;}
+      .pe-bar {display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 10px;}
+      .pe-colors {display: flex; gap: 8px; visibility: hidden;}
+      .pe-colors button {width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); cursor: pointer;}
+      .pe-colors button.on {outline: 3px solid #fff; outline-offset: 1px;}
+      .pe-hint {flex: 1; font-size: 13px; color: rgba(255,255,255,.7); min-width: 120px;}
+      .pe-textin {display: flex; gap: 8px; flex-basis: 100%;}
+      .pe-textin[hidden] {display: none;}
+      .pe-textin input {flex: 1; border: 0; border-radius: 10px; padding: 10px 12px; font-size: 15px; font-family: inherit;}
+      .pe-bar .pe-btn {border: 0; border-radius: 12px; padding: 10px 16px; font-weight: 700; font-size: 14px; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.15); color: #fff;}
+      .pe-bar .pe-btn[hidden] {display: none;}
+      .pe-bar .pe-done {background: linear-gradient(to right, #8b0000, #c62828);}
+      /* ver uma vez */
+      .attach-tools {display: flex; gap: 8px; padding: 8px 12px 0;}
+      .attach-tools[hidden] {display: none;}
+      .attach-tools button {flex: 1; border: 1px solid var(--border); background: var(--surface-2); color: var(--txt-1); border-radius: 10px; padding: 8px 10px; font-weight: 600; font-size: 13.5px; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;}
+      .attach-tools button .material-icons {font-size: 18px; color: var(--red);}
+      .attach-tools button.on {background: var(--red); color: #fff; border-color: var(--red);}
+      .once-1 {display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid currentColor; font-size: 11px; font-weight: 800; line-height: 1;}
+      .once-b {display: inline-flex; align-items: center; gap: 8px; white-space: normal; font-weight: 600; font-size: 14px; border: 0; background: none; color: inherit; padding: 2px 0; font-family: inherit;}
+      .once-b.dim {opacity: .6; font-weight: 500;}
+      .once-go {cursor: pointer; text-decoration: underline; text-underline-offset: 3px;}
+      .once-view {position: fixed; inset: 0; z-index: 100000; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none;}
+      .once-view canvas {max-width: 100%; max-height: calc(100% - 90px);}
+      .once-view .ov-x {position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,255,255,.15); color: #fff; font-size: 22px; cursor: pointer;}
+      .once-view .ov-cap {color: #fff; padding: 12px 16px; font-size: 15px; text-align: center; white-space: pre-wrap;}
+      .once-view .ov-note {color: rgba(255,255,255,.6); font-size: 12px; padding-bottom: 10px;}
+      /* listas e anexo no "Enviar a vários" */
+      #bc-overlay .bc-lists {display: flex; flex-wrap: wrap; gap: 6px;}
+      #bc-overlay .bc-lists:empty {display: none;}
+      #bc-overlay .bc-chip {display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); background: var(--surface-2); color: var(--txt-1); border-radius: 16px; padding: 5px 6px 5px 12px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer;}
+      #bc-overlay .bc-chip .material-icons {font-size: 16px; color: var(--txt-3);}
+      #bc-overlay .bc-att {display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--txt-2); min-width: 0;}
+      #bc-overlay .bc-att button {border: 1px solid var(--border); background: var(--surface-2); color: var(--txt-1); border-radius: 10px; padding: 7px 10px; font-weight: 600; font-size: 13px; font-family: inherit; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; flex: none;}
+      #bc-overlay .bc-att span {white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      .sys-note {display: flex; align-items: flex-start; gap: 6px; font-size: 13px; font-style: italic; white-space: normal; max-width: 260px;}
       .ct-card {width: 240px; max-width: 100%; white-space: normal; display: flex; flex-direction: column; gap: 8px;}
       .ct-top {display: flex; align-items: center; gap: 10px;}
       .ct-av {width: 44px; height: 44px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 17px; background: #607d8b;}
@@ -30892,21 +30962,21 @@
       .ct-act a, .ct-act button {flex: 1; border: 0; background: rgba(127,127,127,.15); color: inherit; border-radius: 10px; padding: 7px 6px; font-weight: 700; font-size: 13px; font-family: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 5px; text-decoration: none; cursor: pointer;}
       .ct-act .material-icons {font-size: 17px;}
       /* escolher o contacto a partilhar */
-      #ct-overlay .ct-pick {padding: 0; overflow: hidden; width: 92%; max-width: 420px; height: 72vh; display: flex; flex-direction: column;}
-      #ct-overlay .ct-pick > h3 {margin: 0; padding: 16px 18px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 16px; display: flex; align-items: center; gap: 8px;}
-      #ct-overlay .ct-pick > h3 .material-icons {color: var(--red); font-size: 22px;}
-      #ct-overlay .ct-tabs {display: flex; border-bottom: 1px solid var(--border);}
-      #ct-overlay .ct-tabs button {flex: 1; border: 0; border-bottom: 3px solid transparent; background: none; padding: 11px 4px 9px; font-weight: 600; font-size: 13px; font-family: inherit; color: var(--txt-2); cursor: pointer;}
-      #ct-overlay .ct-tabs button.on {color: var(--red); border-bottom-color: var(--red);}
-      #ct-overlay .ct-body {flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;}
-      #ct-overlay .ct-body input {border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 15px; font-family: inherit; background: var(--bg); color: var(--txt-1); outline: none;}
-      #ct-overlay .ct-body input:focus {border-color: var(--red);}
-      #ct-overlay .ct-row {display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); cursor: pointer;}
-      #ct-overlay .ct-row b {font-size: 14.5px;}
-      #ct-overlay .ct-row small {display: block; font-size: 12px; color: var(--txt-3);}
-      #ct-overlay .ct-send {border: 0; border-radius: 12px; padding: 11px; font-weight: 700; font-size: 14px; font-family: inherit; background: var(--red); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;}
-      #ct-overlay .ct-send.alt {background: var(--surface-2); color: var(--txt-1); border: 1px solid var(--border);}
-      #ct-overlay .ct-close {margin: 0; width: 100%; padding: 14px 22px; text-align: center; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0;}
+      :is(#ct-overlay, #bc-overlay) .ct-pick {padding: 0; overflow: hidden; width: 92%; max-width: 420px; height: 72vh; display: flex; flex-direction: column;}
+      :is(#ct-overlay, #bc-overlay) .ct-pick > h3 {margin: 0; padding: 16px 18px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 16px; display: flex; align-items: center; gap: 8px;}
+      :is(#ct-overlay, #bc-overlay) .ct-pick > h3 .material-icons {color: var(--red); font-size: 22px;}
+      :is(#ct-overlay, #bc-overlay) .ct-tabs {display: flex; border-bottom: 1px solid var(--border);}
+      :is(#ct-overlay, #bc-overlay) .ct-tabs button {flex: 1; border: 0; border-bottom: 3px solid transparent; background: none; padding: 11px 4px 9px; font-weight: 600; font-size: 13px; font-family: inherit; color: var(--txt-2); cursor: pointer;}
+      :is(#ct-overlay, #bc-overlay) .ct-tabs button.on {color: var(--red); border-bottom-color: var(--red);}
+      :is(#ct-overlay, #bc-overlay) .ct-body {flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;}
+      :is(#ct-overlay, #bc-overlay) .ct-body input {border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; font-size: 15px; font-family: inherit; background: var(--bg); color: var(--txt-1); outline: none;}
+      :is(#ct-overlay, #bc-overlay) .ct-body input:focus {border-color: var(--red);}
+      :is(#ct-overlay, #bc-overlay) .ct-row {display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); cursor: pointer;}
+      :is(#ct-overlay, #bc-overlay) .ct-row b {font-size: 14.5px;}
+      :is(#ct-overlay, #bc-overlay) .ct-row small {display: block; font-size: 12px; color: var(--txt-3);}
+      :is(#ct-overlay, #bc-overlay) .ct-send {border: 0; border-radius: 12px; padding: 11px; font-weight: 700; font-size: 14px; font-family: inherit; background: var(--red); color: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;}
+      :is(#ct-overlay, #bc-overlay) .ct-send.alt {background: var(--surface-2); color: var(--txt-1); border: 1px solid var(--border);}
+      :is(#ct-overlay, #bc-overlay) .ct-close {margin: 0; width: 100%; padding: 14px 22px; text-align: center; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0;}
       .loc-card {width: 250px; max-width: 100%; white-space: normal;}   /* o balão usa pre-wrap: aqui não, senão a quebra do HTML vira uma linha vazia */
       .loc-map {position: relative; width: 100%; height: 140px; border-radius: 10px; overflow: hidden; background: #dfe6ea; display: block;}
       .loc-map img {position: absolute; width: 256px; height: 256px; max-width: none;}
@@ -31262,6 +31332,7 @@
         <div id="contacts-add-menu" hidden>
           <button type="button" data-k="grp"><span class="material-icons">group_add</span>Novo grupo</button>
           <button type="button" data-k="com"><span class="material-icons">diversity_3</span>Nova comunidade</button>
+          <button type="button" data-k="bcast"><span class="material-icons">campaign</span>Enviar a vários</button>
         </div>
       </div>
       <div id="search-container" class="search-container">
@@ -31349,6 +31420,7 @@
         <button type="button" data-k="media"><span class="material-icons">perm_media</span>Conteúdos, ligações e documentos</button>
         <button type="button" data-k="star"><span class="material-icons">star</span>Mensagens com estrela</button>
         <button type="button" data-k="export"><span class="material-icons">file_download</span>Exportar conversa</button>
+        <button type="button" data-k="disappear"><span class="material-icons">timer</span>Mensagens temporárias</button>
         <button type="button" data-k="more"><span class="material-icons">more_horiz</span>Mais opções</button>
       </div>
       <div id="chat-sheet-overlay" class="custom-confirm-overlay" style="display:none; z-index: 10060;">
@@ -31576,6 +31648,10 @@
             <button id="attach-viewer-next" class="attach-viewer-nav next" type="button">›</button>
             <div id="attach-viewer-count" class="attach-viewer-count"></div>
           </div>
+        </div>
+        <div id="attach-tools" class="attach-tools" hidden>
+          <button type="button" id="attach-edit"><span class="material-icons">edit</span>Editar</button>
+          <button type="button" id="attach-once" title="O destinatário só a pode abrir uma vez"><span class="once-1">1</span>Ver uma vez</button>
         </div>
         <div class="attach-footer">
           <input id="attach-caption" type="text" placeholder="Adicione uma legenda..." autocomplete="off" />
@@ -32434,6 +32510,20 @@
       attachCancel.addEventListener("click", closeModalFileAndFoto);
       attachSend.addEventListener("click", async () => {
         const caption = (attachCaption.value || "").trim();
+        if (window.cbAttachOnce && cbAttachSingleImage()) {   /* foto "ver uma vez" (SQL 120) */
+          try {
+            attachLoading.style.display = "block";
+            attachSend.disabled = true;
+            await cbSendOnce(cbAttachSingleImage(), caption);
+            closeModalFileAndFoto();
+          } catch (err) {
+            console.error("Erro ao enviar foto ver uma vez:", err);
+            showSystemWarning('once_error', 'Não Enviada', 'Não foi possível enviar a foto. Tenta outra vez.');
+            attachLoading.style.display = "none";
+            attachSend.disabled = false;
+          }
+          return;
+        }
         if (window.attachMode === "files" && Array.isArray(window.pendingAttachFiles) && window.pendingAttachFiles.length) {
           const batchId = crypto.randomUUID();
           try {
@@ -32501,6 +32591,206 @@
           attachSend.disabled = false;
         }
       });
+      /* ===================== EDITAR FOTO E "VER UMA VEZ" (no ecrã de envio) ===================== */
+      window.cbAttachOnce = false;
+      function cbAttachSingleImage() {
+        if (window.attachMode === 'camera') return pendingFile;
+        const f = window.pendingAttachFile;
+        if (window.attachMode === 'file' && f && /^image\/(?!gif)/.test(f.type || '')) return f;
+        return null;
+      }
+      function cbAttachToolsSync() {
+        const tools = document.getElementById('attach-tools'), once = document.getElementById('attach-once');
+        const img = cbAttachSingleImage();
+        tools.hidden = !img;
+        const canOnce = !!img && String(currentChat) !== 'geral' && nintKey(currentChat) !== '9999';
+        once.hidden = !canOnce;
+        if (!canOnce) window.cbAttachOnce = false;
+        once.classList.toggle('on', !!window.cbAttachOnce);
+      }
+      new MutationObserver(() => {
+        if (attachModal.style.display === 'flex') { if (!attachModal.dataset.open) { attachModal.dataset.open = '1'; window.cbAttachOnce = false; } cbAttachToolsSync(); }
+        else delete attachModal.dataset.open;
+      }).observe(attachModal, {attributes: true, attributeFilter: ['style']});
+      document.getElementById('attach-once').addEventListener('click', () => { window.cbAttachOnce = !window.cbAttachOnce; cbAttachToolsSync(); });
+      document.getElementById('attach-edit').addEventListener('click', async () => {
+        const f = cbAttachSingleImage();
+        if (!f) return;
+        const ed = await cbPhotoEdit(f);
+        if (!ed) return;
+        if (window.attachMode === 'camera') pendingFile = ed;
+        else { window.pendingAttachFile = ed; window.pendingAttachFiles = [ed]; }
+        if (window.previewUrl) URL.revokeObjectURL(window.previewUrl);
+        window.previewUrl = URL.createObjectURL(ed);
+        attachImg.src = window.previewUrl;
+        attachImg.style.display = 'block';
+        if (attachFileCard) attachFileCard.style.display = 'none';
+      });
+      /* editor: rodar, cortar, desenhar, escrever; desfazer. Devolve um JPEG novo (ou null se cancelar) */
+      function cbPhotoEdit(file) {
+        return new Promise(async resolve => {
+          let bmp;
+          try { bmp = await createImageBitmap(file); } catch (_) { showSystemWarning('editor', 'Imagem inválida', 'Não foi possível abrir esta imagem.'); return resolve(null); }
+          const ov = document.createElement('div');
+          ov.className = 'pe-ov';
+          ov.innerHTML = `<div class="pe-top"><button type="button" data-a="cancel" title="Cancelar"><span class="material-icons">close</span></button>
+            <div class="pe-tools"><button type="button" data-a="rotate" title="Rodar"><span class="material-icons">rotate_right</span></button>
+              <button type="button" data-a="crop" title="Cortar"><span class="material-icons">crop</span></button>
+              <button type="button" data-a="draw" title="Desenhar"><span class="material-icons">brush</span></button>
+              <button type="button" data-a="text" title="Texto"><span class="material-icons">title</span></button>
+              <button type="button" data-a="undo" title="Desfazer" disabled><span class="material-icons">undo</span></button></div></div>
+            <div class="pe-stage"><canvas class="pe-cv"></canvas><div class="pe-crop" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+            <div class="pe-bar"><div class="pe-colors">${['#ffffff', '#111111', '#e53935', '#fdd835', '#43a047', '#1e88e5'].map((c, i) => `<button type="button" data-c="${c}" class="${i === 2 ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div>
+              <div class="pe-hint"></div>
+              <div class="pe-textin" hidden><input type="text" maxlength="60" placeholder="Escreva o texto"><button type="button" class="pe-btn" data-a="textok">OK</button></div>
+              <button type="button" class="pe-btn" data-a="applycrop" hidden><span class="material-icons">check</span>Aplicar corte</button>
+              <button type="button" class="pe-btn pe-done" data-a="done"><span class="material-icons">check</span>Concluir</button></div>`;
+          document.body.appendChild(ov);
+          const cv = ov.querySelector('.pe-cv'), stage = ov.querySelector('.pe-stage'), cropEl = ov.querySelector('.pe-crop'), hint = ov.querySelector('.pe-hint');
+          const textIn = ov.querySelector('.pe-textin'), applyBtn = ov.querySelector('[data-a="applycrop"]'), undoBtn = ov.querySelector('[data-a="undo"]');
+          const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+          cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+          cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+          try { bmp.close(); } catch (_) {}
+          const undo = [];
+          let mode = null, color = '#e53935', pendingText = '', drawing = false, last = null, cr = null, drag = null;
+          const copy = () => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return c; };
+          const snap = () => { undo.push(copy()); if (undo.length > 15) undo.shift(); undoBtn.disabled = false; };
+          const replaceWith = c => { cv.width = c.width; cv.height = c.height; cv.getContext('2d').drawImage(c, 0, 0); };
+          const setMode = m => {
+            mode = (mode === m) ? null : m;
+            ov.querySelectorAll('.pe-tools button[data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === mode));
+            ov.querySelector('.pe-colors').style.visibility = (mode === 'draw' || mode === 'text') ? 'visible' : 'hidden';
+            cropEl.hidden = mode !== 'crop'; applyBtn.hidden = mode !== 'crop';
+            textIn.hidden = !(mode === 'text' && !pendingText);
+            hint.textContent = mode === 'draw' ? 'Desenhe com o dedo.' : mode === 'crop' ? 'Arraste os cantos ou o quadro.' : (mode === 'text' && pendingText) ? 'Toque na foto onde quer o texto.' : '';
+            if (mode === 'crop') {
+              const r = cv.getBoundingClientRect(), st = stage.getBoundingClientRect();
+              cr = {bx: r.left - st.left, by: r.top - st.top, bw: r.width, bh: r.height};
+              Object.assign(cr, {x: cr.bx, y: cr.by, w: cr.bw, h: cr.bh});
+              paintCrop();
+            }
+            if (mode === 'text' && !pendingText) setTimeout(() => textIn.querySelector('input').focus(), 50);
+          };
+          const paintCrop = () => Object.assign(cropEl.style, {left: cr.x + 'px', top: cr.y + 'px', width: cr.w + 'px', height: cr.h + 'px'});
+          const pos = e => { const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height}; };
+          cv.addEventListener('pointerdown', e => {
+            if (mode === 'draw') { snap(); drawing = true; last = pos(e); cv.setPointerCapture(e.pointerId); }
+            else if (mode === 'text' && pendingText) {
+              snap();
+              const p = pos(e), ctx = cv.getContext('2d'), fs = Math.max(18, Math.round(cv.width / 14));
+              ctx.font = `bold ${fs}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.lineWidth = Math.max(3, fs / 7); ctx.lineJoin = 'round'; ctx.strokeStyle = color === '#111111' ? '#ffffff' : '#000000';
+              ctx.strokeText(pendingText, p.x, p.y); ctx.fillStyle = color; ctx.fillText(pendingText, p.x, p.y);
+              pendingText = ''; textIn.querySelector('input').value = ''; mode = 'text'; setMode('text');
+            }
+          });
+          cv.addEventListener('pointermove', e => {
+            if (!drawing) return;
+            const p = pos(e), ctx = cv.getContext('2d');
+            ctx.strokeStyle = color; ctx.lineWidth = Math.max(4, cv.width / 110); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+            last = p;
+          });
+          ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { drawing = false; }));
+          cropEl.addEventListener('pointerdown', e => { e.preventDefault(); drag = {h: e.target.dataset.h || 'move', sx: e.clientX, sy: e.clientY, o: {...cr}}; cropEl.setPointerCapture(e.pointerId); });
+          cropEl.addEventListener('pointermove', e => {
+            if (!drag) return;
+            const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy, o = drag.o, MIN = 40;
+            let {x, y, w, h} = o;
+            if (drag.h === 'move') { x = Math.min(Math.max(o.bx, o.x + dx), o.bx + o.bw - w); y = Math.min(Math.max(o.by, o.y + dy), o.by + o.bh - h); }
+            else {
+              if (drag.h.includes('w')) { x = Math.min(Math.max(o.bx, o.x + dx), o.x + o.w - MIN); w = o.x + o.w - x; }
+              if (drag.h.includes('e')) w = Math.min(Math.max(MIN, o.w + dx), o.bx + o.bw - o.x);
+              if (drag.h.includes('n')) { y = Math.min(Math.max(o.by, o.y + dy), o.y + o.h - MIN); h = o.y + o.h - y; }
+              if (drag.h.includes('s')) h = Math.min(Math.max(MIN, o.h + dy), o.by + o.bh - o.y);
+            }
+            Object.assign(cr, {x, y, w, h}); paintCrop();
+          });
+          ['pointerup', 'pointercancel'].forEach(t => cropEl.addEventListener(t, () => { drag = null; }));
+          const finish = val => { ov.remove(); resolve(val); };
+          ov.addEventListener('click', e => {
+            const c = e.target.closest('[data-c]');
+            if (c) { color = c.dataset.c; ov.querySelectorAll('[data-c]').forEach(b => b.classList.toggle('on', b === c)); return; }
+            const b = e.target.closest('[data-a]');
+            if (!b || b.disabled) return;
+            const a = b.dataset.a;
+            if (a === 'cancel') return finish(null);
+            if (a === 'rotate') {
+              snap(); setMode(null);
+              const c2 = document.createElement('canvas'); c2.width = cv.height; c2.height = cv.width;
+              const ctx = c2.getContext('2d'); ctx.translate(c2.width, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(cv, 0, 0);
+              replaceWith(c2);
+            }
+            else if (a === 'crop' || a === 'draw' || a === 'text') setMode(a);
+            else if (a === 'textok') {
+              pendingText = textIn.querySelector('input').value.trim();
+              if (!pendingText) return;
+              mode = null; setMode('text');
+            }
+            else if (a === 'applycrop') {
+              const k = cv.width / cr.bw, sx = Math.round((cr.x - cr.bx) * k), sy = Math.round((cr.y - cr.by) * k);
+              const sw = Math.max(1, Math.round(cr.w * k)), sh = Math.max(1, Math.round(cr.h * k));
+              snap();
+              const c2 = document.createElement('canvas'); c2.width = sw; c2.height = sh;
+              c2.getContext('2d').drawImage(cv, sx, sy, sw, sh, 0, 0, sw, sh);
+              replaceWith(c2); setMode(null);
+            }
+            else if (a === 'undo') { const c2 = undo.pop(); if (c2) replaceWith(c2); undoBtn.disabled = !undo.length; }
+            else if (a === 'done') cv.toBlob(bl => finish(bl ? new File([bl], `foto_${Date.now()}.jpg`, {type: 'image/jpeg'}) : null), 'image/jpeg', 0.9);
+          });
+          textIn.querySelector('input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ov.querySelector('[data-a="textok"]').click(); } });
+        });
+      }
+      /* "ver uma vez": vai para o bucket privado chat_once (pasta da corporação); a mensagem só guarda o caminho */
+      async function cbSendOnce(file, caption) {
+        const corp = localStorage.getItem("currentCorpOperNr"), to = String(currentChat);
+        let f = file;
+        try { f = await compressImage(file, {maxWidth: 1280, maxHeight: 1280, quality: 0.75, mimeType: 'image/jpeg'}); } catch (_) {}
+        const path = `${corp}/${crypto.randomUUID()}.jpg`;
+        const {error: eUp} = await supabaseClient.storage.from('chat_once').upload(path, f, {contentType: 'image/jpeg'});
+        if (eUp) throw eUp;
+        const senderName = await fetchUserName();
+        const {data, error} = await supabaseClient.from('chat_messages').insert([{n_int: currentUserNint, recipient_nint: to, corp_oper_nr: corp, abv_name: senderName,
+          message: '📷 Foto · ver uma vez', message_type: 'image_once', payload: {path, caption: caption || ''}}])
+          .select('*, chat_message_reads(count), reply_to_message:reply_to_message_id(id, message, abv_name)').single();
+        if (error) throw error;
+        if (data) { addMessageToDOM(data, currentChat); scrollToBottom(); }
+        fetch('https://cb-360-app.vercel.app/api/sendPush', {method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({recipient_nint: to, corp_nr: corp, sender_name: senderName, message_text: '📷 Foto · ver uma vez', sender_nint: currentUserNint})}).catch(() => {});
+      }
+      window.cbOnceOpened = new Set();
+      window.cbOnceCaps = {};
+      async function cbOnceLoad() {
+        const {data} = await supabaseClient.from('chat_once_opens').select('message_id');
+        (data || []).forEach(r => window.cbOnceOpened.add(String(r.message_id)));
+      }
+      function cbOnceHTML(msg) {
+        const mine = nintKey(msg.n_int) === nintKey(currentUserNint), pl = msg.payload || {};
+        if (pl.caption) window.cbOnceCaps[msg.id] = pl.caption;
+        if (mine) return `<div class="once-b"><span class="once-1">1</span><span>Foto · ver uma vez</span></div>`;
+        if (pl.gone || window.cbOnceOpened.has(String(msg.id))) return `<div class="once-b dim"><span class="once-1">1</span><span>Aberta</span></div>`;
+        return `<button type="button" class="once-b once-go" onclick="event.stopPropagation(); cbOnceOpen(${Number(msg.id)}, this)"><span class="once-1">1</span><span>Ver foto</span></button>`;
+      }
+      window.cbOnceOpen = async (id, btn) => {
+        btn.disabled = true;
+        const opened = () => { window.cbOnceOpened.add(String(id)); btn.outerHTML = `<div class="once-b dim"><span class="once-1">1</span><span>Aberta</span></div>`; };
+        const {data: path, error} = await supabaseClient.rpc('cb360_chat_once_open', {p_id: id});
+        if (error) { opened(); return showSystemWarning('once', 'Foto indisponível', error.message || 'Esta foto já não pode ser aberta.'); }
+        const {data: blob, error: e2} = await supabaseClient.storage.from('chat_once').download(path);
+        opened();
+        if (e2 || !blob) return showSystemWarning('once', 'Foto indisponível', 'Não foi possível abrir a foto.');
+        let bm;
+        try { bm = await createImageBitmap(blob); } catch (_) { return showSystemWarning('once', 'Foto inválida', 'Não foi possível mostrar a foto.'); }
+        const v = document.createElement('div');
+        v.className = 'once-view';
+        v.innerHTML = `<button type="button" class="ov-x">✕</button><canvas></canvas>${window.cbOnceCaps[id] ? `<div class="ov-cap">${escapeHTML(window.cbOnceCaps[id])}</div>` : ''}<div class="ov-note">Foto de ver uma vez: ao fechar já não a pode abrir.</div>`;
+        const c = v.querySelector('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0);
+        try { bm.close(); } catch (_) {}
+        v.addEventListener('contextmenu', e => e.preventDefault());
+        v.querySelector('.ov-x').onclick = () => { c.width = 1; v.remove(); };
+        document.body.appendChild(v);
+      };
       async function uploadImageToSupabase(file) {
         if (file.type && !file.type.startsWith("image/")) throw new Error("Ficheiro não é imagem.");
         if (file.type !== 'image/gif' && file.size > 300 * 1024) {   /* fotos da câmara também reduzidas (poupa o armazenamento) */
@@ -33183,16 +33473,155 @@
         if (kind === 'archived' && i < 0) convSet('pinned', convGet('pinned').filter(x => x !== ref));   /* arquivar desafixa */
         arrangeContactList();   /* só reorganiza as linhas que já estão no ecrã: não volta a pedir os contactos */
       }
+      /* ===================== ENVIAR A VÁRIOS =====================
+         A mesma mensagem vai em PRIVADO a cada elemento escolhido (como as listas de difusão do WhatsApp):
+         cada um recebe-a na conversa consigo e as respostas chegam em privado. Máximo 50 de cada vez. */
+      let bcSel = new Set();
+      function cbBroadcastOpen() {
+        bcSel = new Set();
+        let ov = document.getElementById('bc-overlay');
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'bc-overlay';
+          ov.className = 'custom-confirm-overlay';
+          ov.style.zIndex = '9000';
+          ov.innerHTML = `<div class="custom-confirm-card ct-pick bc-card"><h3><span class="material-icons">campaign</span>Enviar a vários</h3>
+            <div class="ct-body">
+              <div class="bc-lists" id="bc-lists"></div>
+              <input type="search" id="bc-q" placeholder="Procurar elemento…" autocomplete="off">
+              <div class="bc-tools"><span id="bc-count">0 escolhidos</span><span><button type="button" id="bc-save">Guardar como lista</button> · <button type="button" id="bc-all">Escolher todos</button></span></div>
+              <div id="bc-list" class="bc-list"></div>
+              <div class="bc-att"><button type="button" id="bc-attach"><span class="material-icons">attach_file</span>Anexar</button><span id="bc-file"></span><input type="file" id="bc-file-input" hidden></div>
+              <textarea id="bc-text" rows="3" maxlength="2000" placeholder="Mensagem (vai em privado a cada um)"></textarea>
+              <button type="button" class="ct-send" id="bc-go"><span class="material-icons">send</span>Enviar</button>
+            </div>
+            <button type="button" class="btn-confirm-cancel ct-close">Cancelar</button></div>`;
+          ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('.ct-close')) ov.style.display = 'none'; });
+          document.body.appendChild(ov);
+          ov.querySelector('#bc-q').addEventListener('input', bcDraw);
+          ov.querySelector('#bc-list').addEventListener('change', e => {
+            const cb = e.target.closest('input[data-n]');
+            if (!cb) return;
+            if (cb.checked) { if (bcSel.size >= 50) { cb.checked = false; return showSystemWarning('difusao', 'Máximo 50', 'Escolha no máximo 50 elementos de cada vez.'); } bcSel.add(cb.dataset.n); }
+            else bcSel.delete(cb.dataset.n);
+            bcCount();
+          });
+          ov.querySelector('#bc-all').addEventListener('click', () => {
+            ov.querySelectorAll('#bc-list input[data-n]').forEach(cb => { if (!cb.checked && bcSel.size < 50) { cb.checked = true; bcSel.add(cb.dataset.n); } });
+            bcCount();
+          });
+          ov.querySelector('#bc-go').addEventListener('click', cbBroadcastSend);
+          ov.querySelector('#bc-save').addEventListener('click', bcSaveList);
+          ov.querySelector('#bc-lists').addEventListener('click', bcListClick);
+          ov.querySelector('#bc-attach').addEventListener('click', () => ov.querySelector('#bc-file-input').click());
+          ov.querySelector('#bc-file-input').addEventListener('change', e => { bcFile = (e.target.files && e.target.files[0]) || null; e.target.value = ''; bcFileShow(); });
+          ov.querySelector('#bc-file').addEventListener('click', e => { if (e.target.closest('[data-x]')) { bcFile = null; bcFileShow(); } });
+        }
+        bcFile = null; bcFileShow(); bcLoadLists();
+        ov.querySelector('#bc-q').value = '';
+        ov.querySelector('#bc-text').value = '';
+        ov.style.display = 'flex';
+        bcDraw();
+      }
+      /* listas guardadas (SQL 120: chat_broadcast_lists, só o dono vê) */
+      let bcFile = null, bcLists = [];
+      function bcFileShow() {
+        const el = document.getElementById('bc-file');
+        if (el) el.innerHTML = bcFile ? `${escapeHTML(bcFile.name || 'ficheiro')} <button type="button" data-x="1" style="border:0;background:none;color:var(--red);font-weight:700;cursor:pointer">✕</button>` : '';
+      }
+      async function bcLoadLists() {
+        const {data} = await supabaseClient.from('chat_broadcast_lists').select('id, name, members').order('name');
+        bcLists = data || [];
+        const box = document.getElementById('bc-lists');
+        if (box) box.innerHTML = bcLists.map(l => `<button type="button" class="bc-chip" data-l="${l.id}">${escapeHTML(l.name)} · ${(l.members || []).length}<span class="material-icons" data-del="${l.id}" title="Apagar lista">close</span></button>`).join('');
+      }
+      async function bcListClick(e) {
+        const del = e.target.closest('[data-del]');
+        if (del) {
+          e.stopPropagation();
+          const l = bcLists.find(x => String(x.id) === del.dataset.del);
+          if (!l) return;
+          const ok = await confirmCriticalAction(l.name, {button: 'Sim, apagar a lista', html: `A lista <strong>${escapeHTML(l.name)}</strong> deixa de aparecer. As mensagens já enviadas ficam.`});
+          if (!ok) return;
+          await supabaseClient.from('chat_broadcast_lists').delete().eq('id', l.id);
+          return bcLoadLists();
+        }
+        const chip = e.target.closest('[data-l]');
+        if (!chip) return;
+        const l = bcLists.find(x => String(x.id) === chip.dataset.l);
+        if (!l) return;
+        const byKey = {};
+        (window.allUsers || []).forEach(u => { byKey[nintKey(u.n_int)] = String(u.n_int); });
+        bcSel = new Set((l.members || []).map(n => byKey[nintKey(n)]).filter(Boolean));
+        bcDraw();
+      }
+      async function bcSaveList() {
+        if (!bcSel.size) return showSystemWarning('difusao', 'Sem elementos', 'Escolha primeiro os elementos da lista.');
+        const name = (window.prompt('Nome da lista (por exemplo: Equipa A)') || '').trim().slice(0, 40);
+        if (!name) return;
+        const {error} = await supabaseClient.from('chat_broadcast_lists').insert([{corp_oper_nr: localStorage.getItem("currentCorpOperNr"), owner_nint: currentUserNint, name, members: [...bcSel]}]);
+        if (error) return showSystemWarning('difusao', 'Lista não guardada', error.message || 'Tenta outra vez.');
+        bcLoadLists();
+      }
+      function bcCount() { const n = bcSel.size; document.getElementById('bc-count').textContent = `${n} escolhido${n === 1 ? '' : 's'}`; }
+      function bcDraw() {
+        const q = (document.getElementById('bc-q').value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+        const people = (window.allUsers || []).filter(u => nintKey(u.n_int) !== nintKey(currentUserNint) && nintKey(u.n_int) !== '9999')
+          .map(u => ({n: String(u.n_int), name: u.patent_abv ? `${String(u.patent_abv).trim()} - ${u.abv_name}` : u.abv_name}))
+          .filter(x => !q || `${x.name} ${x.n}`.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(q));
+        document.getElementById('bc-list').innerHTML = people.map(x => `<label class="bc-item"><input type="checkbox" data-n="${escapeHTML(x.n)}" ${bcSel.has(x.n) ? 'checked' : ''}><span>${escapeHTML(x.name)}</span><small>${escapeHTML(x.n)}</small></label>`).join('')
+          || '<div style="padding:16px; text-align:center; opacity:.6;">Sem resultados.</div>';
+        bcCount();
+      }
+      async function cbBroadcastSend() {
+        const text = (document.getElementById('bc-text').value || '').trim();
+        if (!bcSel.size) return showSystemWarning('difusao', 'Sem destinatários', 'Escolha pelo menos um elemento.');
+        if (!text && !bcFile) return showSystemWarning('difusao', 'Mensagem vazia', 'Escreva a mensagem ou anexe uma foto/ficheiro.');
+        if (bcFile && !/^image\//.test(bcFile.type || '') && bcFile.size > 20 * 1024 * 1024) return showSystemWarning('difusao', 'Ficheiro grande', 'O ficheiro tem mais de 20 MB.');
+        const btn = document.getElementById('bc-go');
+        btn.disabled = true;
+        const currentCorp = localStorage.getItem("currentCorpOperNr");
+        const senderName = await fetchUserName();
+        const to = [...bcSel];
+        /* anexo: sobe UMA vez para o cb_files e todas as mensagens apontam para o mesmo ficheiro */
+        let type = 'text', file_url = null, file_name = null;
+        if (bcFile) {
+          const isImg = /^image\/(?!gif)/.test(bcFile.type || '');
+          let f = bcFile;
+          if (isImg) { try { f = await compressImage(bcFile, {maxWidth: 1280, maxHeight: 1280, quality: 0.75, mimeType: 'image/jpeg'}); } catch (_) {} }
+          const safe = (bcFile.name || 'ficheiro').replace(/[^\w.\-]+/g, '_').slice(-80);
+          const path = `${currentCorp}/difusao/${Date.now()}_${isImg ? safe.replace(/\.[^.]+$/, '') + '.jpg' : safe}`;
+          const {error: eUp} = await supabaseClient.storage.from('cb_files').upload(path, f, {contentType: isImg ? 'image/jpeg' : (bcFile.type || 'application/octet-stream')});
+          if (eUp) { btn.disabled = false; return showSystemWarning('difusao', 'Anexo não enviado', eUp.message || 'Não foi possível enviar o anexo.'); }
+          file_url = supabaseClient.storage.from('cb_files').getPublicUrl(path).data.publicUrl;
+          file_name = isImg ? `foto_${Date.now()}.jpg` : (bcFile.name || 'ficheiro');
+          type = isImg ? 'image' : 'file';
+        }
+        const rows = to.map(n => ({n_int: currentUserNint, recipient_nint: n, corp_oper_nr: currentCorp, abv_name: senderName, message: text, message_type: type, file_url, file_name}));
+        const {error} = await supabaseClient.from('chat_messages').insert(rows);
+        btn.disabled = false;
+        if (error) return showSystemWarning('difusao', 'Não Enviada', error.message || 'Não foi possível enviar a mensagem.');
+        document.getElementById('bc-overlay').style.display = 'none';
+        const pushText = text ? text.slice(0, 300) : (type === 'image' ? '📷 Foto' : `📄 ${file_name}`);
+        for (const n of to) {   /* notificação a cada um (quem silenciou a conversa comigo não é avisado) */
+          fetch('https://cb-360-app.vercel.app/api/sendPush', {method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({recipient_nint: n, corp_nr: currentCorp, sender_name: senderName, message_text: pushText, sender_nint: currentUserNint})}).catch(() => {});
+        }
+        showSystemWarning('difusao', 'Mensagem enviada', `Enviada em privado a ${to.length} elemento${to.length === 1 ? '' : 's'}.`);
+      }
       function cbSetupContactsAdd() {
         const btn = document.getElementById('contacts-add-btn'), menu = document.getElementById('contacts-add-menu');
         if (!btn || !menu) return;
-        btn.hidden = !window.cbCanManageGroups;
+        btn.hidden = false;
+        menu.querySelector('[data-k="grp"]').hidden = !window.cbCanManageGroups;
+        menu.querySelector('[data-k="com"]').hidden = !window.cbCanManageGroups;
         menu.hidden = true;
         if (btn.dataset.ready) return;
         btn.dataset.ready = '1';
         btn.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; };
         menu.querySelector('[data-k="grp"]').onclick = () => { menu.hidden = true; openGroupEditor(); };
         menu.querySelector('[data-k="com"]').onclick = () => { menu.hidden = true; openCommunityEditor(); };
+        menu.querySelector('[data-k="bcast"]').onclick = () => { menu.hidden = true; cbBroadcastOpen(); };
         document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn) menu.hidden = true; });
       }
       /* ===================== LISTA POR SECÇÕES =====================
@@ -33217,6 +33646,7 @@
         else if (t === 'audio') txt = '🎤 Áudio';
         else if (t === 'file') txt = /\.(mp4|m4v|mov|webm|3gp|3gpp|mkv)$/i.test(m.file_name || '') ? '🎥 Vídeo' : `📄 ${m.file_name || 'Documento'}`;
         else if (t === 'poll') txt = '📊 Sondagem';
+        else if (t === 'image_once') txt = '📷 Foto · ver uma vez';
         else if (t === 'location') txt = '📍 Localização';
         else if (t === 'loc_req') txt = '📍 Pedido de localização';
         else txt = String(m.message || '').replace(/\s+/g, ' ').trim() || 'Mensagem';
@@ -33228,6 +33658,11 @@
       function cbNoteLastMsg(m) {
         const ref = cbConvRefOf(m);
         if (!ref) return false;
+        if (m.expires_at && new Date(m.expires_at).getTime() <= Date.now()) {
+          const cur = window.cbLastMsg[lmKey(ref)];
+          if (cur && cur.id === m.id) delete window.cbLastMsg[lmKey(ref)];
+          return !!(cur && cur.id === m.id);
+        }
         const k = lmKey(ref), at = new Date(m.created_at || Date.now()).getTime(), cur = window.cbLastMsg[k];
         if (cur && cur.at > at && cur.id !== m.id) return false;
         const tick = !isSharedRef(String(ref)) && !m.deleted_at && nintKey(m.n_int) === nintKey(currentUserNint) ? (m.read_at ? 'read' : 'sent') : null;
@@ -33237,7 +33672,7 @@
       async function cbLoadLastMsgs() {
         const shared = ['geral'].concat(Object.keys(window.cbGroups || {})).map(r => `"${r}"`).join(',');
         const {data, error} = await supabaseClient.from('chat_messages')
-          .select('id, n_int, recipient_nint, message, message_type, file_name, abv_name, created_at, deleted_at, read_at')
+          .select('id, n_int, recipient_nint, message, message_type, file_name, abv_name, created_at, deleted_at, read_at, expires_at')
           .eq('corp_oper_nr', localStorage.getItem("currentCorpOperNr"))
           .or(`n_int.eq.${currentUserNint},recipient_nint.eq.${currentUserNint},recipient_nint.in.(${shared})`)
           .order('created_at', {ascending: false}).limit(600);
@@ -33771,7 +34206,8 @@
           .select('muted_nint')
           .eq('muter_nint', currentUserNint)
           .eq('corp_oper_nr', corpOperNr)
-          .in('muted_nint', contactNints);
+          .in('muted_nint', contactNints)
+          .or(cbMuteActive());
         if (e2) console.error('mutes error', e2);
         const blockedSet = new Set((blocks || []).map(r => String(r.blocked_nint)));
         const mutedSet = new Set((mutes || []).map(r => String(r.muted_nint)));
@@ -33790,6 +34226,7 @@
           .eq('muter_nint', currentUserNint)
           .eq('muted_nint', 'geral')
           .eq('corp_oper_nr', corpOperNr)
+          .or(cbMuteActive())
           .maybeSingle();
         if (error) console.error('mute geral error', error);
         return !!data;
@@ -34000,6 +34437,11 @@
             return;
           }
         }
+        if (msg.expires_at) {   /* mensagem temporária: já expirada não aparece; senão sai do ecrã à hora certa */
+          const t = new Date(msg.expires_at).getTime();
+          if (t <= Date.now()) return;
+          if (msg.id) window.cbExpiry[msg.id] = t;
+        }
         registerBatchMessage(msg, chatRef);
         if (msg.message_type === 'poll' && msg.id) window.cbPolls[msg.id] = msg;
         if (!currentChat || currentChat !== String(chatRef)) return;
@@ -34151,6 +34593,12 @@
               break;
             case "contact":
               finalContentHTML = cbContactHTML(msg.payload);
+              break;
+            case "image_once":
+              finalContentHTML = cbOnceHTML(msg);
+              break;
+            case "disappear":
+              finalContentHTML = `<div class="sys-note"><span class="material-icons" style="font-size:17px">timer</span><span>${escapeHTML(String(msg.message || '').replace(/^⏱️\s*/, ''))}</span></div>`;
               break;
             case "loc_req":
               finalContentHTML = nintKey(msg.recipient_nint) === nintKey(currentUserNint)
@@ -35278,6 +35726,7 @@
             .eq('muter_nint', currentChat)
             .eq('muted_nint', currentUserNint)
             .eq('corp_oper_nr', currentCorp)
+            .or(cbMuteActive())
             .maybeSingle();
           if (!isMuted) {
             const pushText = audioUrl ? "🎤 Enviou um Áudio." : text;
@@ -35806,6 +36255,8 @@
         if (!m) return;
         if (!m.hidden) return cbChatMoreClose();
         m.querySelector('[data-k="more"]').hidden = String(currentChat || '').replace(/^0+/, '') === '9999';   /* a Central não se bloqueia nem se limpa */
+        const priv = !isSharedRef(String(currentChat || '')) && nintKey(currentChat) !== '9999';
+        m.querySelector('[data-k="disappear"]').hidden = !priv;   /* temporárias: só nas conversas privadas entre elementos */
         m.hidden = false;
       }
       document.addEventListener('click', e => { const m = document.getElementById('chat-more-menu'); if (m && !m.hidden && !e.target.closest('#chat-more-menu, .ch-more')) m.hidden = true; });
@@ -35818,6 +36269,7 @@
         else if (k === 'media') cbConvMedia();
         else if (k === 'star') cbConvStarred();
         else if (k === 'export') cbConvExport();
+        else if (k === 'disappear') cbDisappearMenu();
         else if (k === 'more') openContactMenu(String(currentChat), window.cbChatName || '');
       });
       /* pesquisar nesta conversa: ↑ mais antiga, ↓ mais recente; leva à mensagem (carrega o histórico se preciso) */
@@ -35953,6 +36405,7 @@
           else if (t === 'location') txt = `<localização: https://www.google.com/maps?q=${pl.lat},${pl.lng}>`;
           else if (t === 'contact') txt = `<contacto: ${pl.name || ''}${pl.phone ? ' ' + pl.phone : ''}${pl.n_int ? ' (ID ' + pl.n_int + ')' : ''}>`;
           else if (t === 'poll') txt = `<sondagem> ${m.message || ''}`;
+          else if (t === 'image_once') txt = '<foto de ver uma vez>';
           else txt = String(m.message || '');
           return `${when(new Date(m.created_at))} - ${who}: ${txt}`;
         };
@@ -35971,6 +36424,45 @@
         a.click();
         setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
       }
+      /* mensagens temporárias (SQL 119): 24 h, 7 dias ou 90 dias, para os dois; fica um aviso na conversa */
+      async function cbDisappearMenu() {
+        const other = nintKey(currentChat), me = nintKey(currentUserNint);
+        const {data} = await supabaseClient.from('chat_disappearing').select('seconds')
+          .eq('corp_oper_nr', localStorage.getItem("currentCorpOperNr")).eq('nint_a', [me, other].sort()[0]).eq('nint_b', [me, other].sort()[1]).maybeSingle();
+        const cur = (data && data.seconds) || 0;
+        let ov = document.getElementById('disappear-overlay');
+        if (!ov) {
+          ov = document.createElement('div');
+          ov.id = 'disappear-overlay';
+          ov.className = 'custom-confirm-overlay';
+          ov.style.zIndex = '9500';
+          document.body.appendChild(ov);
+        }
+        const opt = (secs, icon, label) => `<button type="button" data-s="${secs}" class="${cur === secs ? 'on' : ''}"><span class="material-icons">${icon}</span>${label}</button>`;
+        ov.innerHTML = `<div class="custom-confirm-card mp-card"><h3>Mensagens temporárias</h3>
+          <p>As novas mensagens desta conversa desaparecem para os dois ao fim do tempo escolhido. As que já existem ficam como estão.</p>
+          ${opt(86400, 'timer', '24 horas')}${opt(604800, 'timer', '7 dias')}${opt(7776000, 'timer', '90 dias')}${opt(0, 'timer_off', 'Desligadas')}
+          <button type="button" class="mp-cancel">Cancelar</button></div>`;
+        ov.style.display = 'flex';
+        ov.onclick = async e => {
+          const b = e.target.closest('button');
+          if (e.target !== ov && !b) return;
+          ov.style.display = 'none';
+          if (!b || b.dataset.s === undefined || Number(b.dataset.s) === cur) return;
+          const {error} = await supabaseClient.rpc('cb360_chat_disappearing_set', {p_other: String(currentChat), p_seconds: Number(b.dataset.s)});
+          if (error) showSystemWarning('temporarias', 'Não foi possível mudar', error.message || 'Tenta outra vez.');
+        };
+      }
+      /* mensagens que expiram com a conversa aberta: saem do ecrã à hora certa */
+      window.cbExpiry = {};
+      setInterval(() => {
+        const now = Date.now();
+        Object.keys(window.cbExpiry).forEach(id => {
+          if (window.cbExpiry[id] > now) return;
+          delete window.cbExpiry[id];
+          document.querySelector(`#messages [data-message-id="${CSS.escape(id)}"]`)?.remove();
+        });
+      }, 30000);
       function cbConvStarred() {
         const TYPE = {image: 'Fotografia', audio: 'Áudio', poll: 'Sondagem', location: 'Localização', loc_req: 'Pedido de localização'};
         cbSheet('star', 'Mensagens com estrela', [{label: '', load: async () => {
@@ -36021,6 +36513,7 @@
         loadTheme();
         await loadContacts();
         updateUnreadBadges();
+        cbOnceLoad();   /* fotos "ver uma vez" que já abri */
         const currentCorp = localStorage.getItem("currentCorpOperNr");
         supabaseClient.channel(`chat_realtime-${localStorage.getItem("currentCorpOperNr")}`)
           .on('postgres_changes', {
@@ -36816,10 +37309,11 @@
         const {
           data: muteData
         } = await supabaseClient
-          .from('user_mutes').select('id')
+          .from('user_mutes').select('id, muted_until')
           .eq('muter_nint', currentUserNint)
           .eq('muted_nint', contactNint)
           .eq('corp_oper_nr', currentCorp)
+          .or(cbMuteActive())
           .maybeSingle();
         document.getElementById('contact-menu-title').textContent = contactName;
         const blockBtn = document.getElementById('contact-menu-block');
@@ -36948,64 +37442,71 @@
         });
       }
       /* ========================= TOGGLE MUTE USER ======================== */
+      /* silenciar por um período (SQL 119): muted_until vazio = sempre; expirado = já não está silenciado */
+      function cbMuteActive() { return `muted_until.is.null,muted_until.gt.${new Date().toISOString()}`; }
+      function cbAskMutePeriod(name) {
+        return new Promise(resolve => {
+          let ov = document.getElementById('mute-period-overlay');
+          if (!ov) {
+            ov = document.createElement('div');
+            ov.id = 'mute-period-overlay';
+            ov.className = 'custom-confirm-overlay';
+            ov.style.zIndex = '9500';
+            document.body.appendChild(ov);
+          }
+          ov.innerHTML = `<div class="custom-confirm-card mp-card"><h3>Silenciar ${escapeHTML(name || '')}</h3>
+            <p>Durante quanto tempo não queres receber notificações desta conversa?</p>
+            <button type="button" data-h="8"><span class="material-icons">schedule</span>8 horas</button>
+            <button type="button" data-h="168"><span class="material-icons">date_range</span>1 semana</button>
+            <button type="button" data-h="0"><span class="material-icons">notifications_off</span>Sempre</button>
+            <button type="button" class="mp-cancel">Cancelar</button></div>`;
+          ov.style.display = 'flex';
+          ov.onclick = e => {
+            const b = e.target.closest('button');
+            if (e.target !== ov && !b) return;
+            ov.style.display = 'none';
+            resolve(b && b.dataset.h !== undefined ? Number(b.dataset.h) : null);
+          };
+        });
+      }
       async function toggleMuteUser() {
         if (!currentContactMenuTarget) return;
         const targetNint = currentContactMenuTarget.nint;
         const targetName = currentContactMenuTarget.name;
         const currentCorp = localStorage.getItem("currentCorpOperNr");
-        const {
-          data: existing
-        } = await supabaseClient
-          .from('user_mutes')
-          .select('id')
-          .eq('muter_nint', currentUserNint)
-          .eq('muted_nint', targetNint)
-          .eq('corp_oper_nr', currentCorp)
-          .maybeSingle();
-        if (existing) {
-          const {
-            error
-          } = await supabaseClient
-            .from('user_mutes')
-            .delete()
-            .eq('id', existing.id);
-          if (!error) {
-            closeContactMenu();
-            showSystemWarning('sucesso_notificacoes', 'Notificações Ativas', `Voltaste a ativar os alertas para ${targetName}.`);
-          } else {
-            showSystemWarning('erro_ativar_som', 'Falha na Configuração', 'Ocorreu um erro ao tentar ligar o som das notificações.');
-          }
+        const {data: rows} = await supabaseClient.from('user_mutes').select('id, muted_until')
+          .eq('muter_nint', currentUserNint).eq('muted_nint', targetNint).eq('corp_oper_nr', currentCorp);
+        const now = Date.now();
+        const active = (rows || []).find(r => !r.muted_until || new Date(r.muted_until).getTime() > now);
+        let mutedNow;
+        if (active) {
+          const {error} = await supabaseClient.from('user_mutes').delete().eq('id', active.id);
+          if (error) return showSystemWarning('erro_ativar_som', 'Falha na Configuração', 'Ocorreu um erro ao tentar ligar o som das notificações.');
+          closeContactMenu();
+          showSystemWarning('sucesso_notificacoes', 'Notificações Ativas', `Voltaste a ativar os alertas para ${targetName}.`);
+          mutedNow = false;
         } else {
-          const {
-            error
-          } = await supabaseClient
-            .from('user_mutes')
-            .insert([{
-              muter_nint: currentUserNint,
-              muted_nint: targetNint,
-              corp_oper_nr: currentCorp
-            }]);
-          if (!error) {
-            closeContactMenu();
-            showSystemWarning('sucesso_silenciamento', 'Contacto Silenciado', `${targetName} foi silenciado. Não receberás notificações desta conversa.`);
-          } else {
-            showSystemWarning('erro_silenciar_tecnico', 'Ação Falhou', 'Ocorreu um problema ao tentar silenciar as notificações deste contacto.');
-          }
+          closeContactMenu();
+          const hours = await cbAskMutePeriod(targetName);
+          if (hours === null) return;
+          const old = (rows || []).map(r => r.id);   /* silenciamentos já expirados: saem antes de gravar o novo */
+          if (old.length) await supabaseClient.from('user_mutes').delete().in('id', old);
+          const until = hours ? new Date(now + hours * 3600000).toISOString() : null;
+          const {error} = await supabaseClient.from('user_mutes').insert([{muter_nint: currentUserNint, muted_nint: targetNint, corp_oper_nr: currentCorp, muted_until: until}]);
+          if (error) return showSystemWarning('erro_silenciar_tecnico', 'Ação Falhou', 'Ocorreu um problema ao tentar silenciar as notificações deste contacto.');
+          const p = n => String(n).padStart(2, '0'), d = until ? new Date(until) : null;
+          showSystemWarning('sucesso_silenciamento', 'Conversa Silenciada', d
+            ? `${targetName} fica silenciado até ${p(d.getDate())}/${p(d.getMonth() + 1)} às ${p(d.getHours())}:${p(d.getMinutes())}.`
+            : `${targetName} foi silenciado. Não receberás notificações desta conversa.`);
+          mutedNow = true;
         }
         const id = String(targetNint);
         if (id === 'geral') {
-          muteGeralCache = !existing;
-          renderContactStatus('geral', {
-            blocked: false,
-            muted: muteGeralCache
-          });
+          muteGeralCache = mutedNow;
+          renderContactStatus('geral', {blocked: false, muted: muteGeralCache});
         } else {
-          if (existing) mutedSetCache.delete(id);
-          else mutedSetCache.add(id);
-          renderContactStatus(id, {
-            blocked: blockedSetCache.has(id),
-            muted: mutedSetCache.has(id)
-          });
+          if (mutedNow) mutedSetCache.add(id); else mutedSetCache.delete(id);
+          renderContactStatus(id, {blocked: blockedSetCache.has(id), muted: mutedSetCache.has(id)});
         }
       }
       /* ======================= CLEAR CONVERSATION (LÓGICA HIDDEN) ======================== */
@@ -37639,7 +38140,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.25 - 2026-12-13 - Chat: formatacao do texto (*negrito* _italico_ ~riscado~) e exportar conversa';
+  window.CB360_BUILD='v23.27 - 2026-12-13 - Chat: editor de foto, fotos de ver uma vez, listas e anexos no Enviar a varios';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
