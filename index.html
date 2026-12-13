@@ -14798,8 +14798,31 @@
       .da-title::after {content: none;}
       .da-sep {height: 1px; background: var(--border); margin: 12px auto 14px; width: 90%;}
       .da-hero {display: flex; align-items: center; gap: 14px;}
-      .da-icon {flex: none; width: 74px; height: 64px; --cloud: #b9c6d3; --cloud-line: #ffffff;}
-      .dark-mode .da-icon {--cloud: #dce6f1; --cloud-line: #ffffff;}
+      .da-icon {flex: none; width: 74px; height: 74px;}
+      .da-icon svg {display: block; overflow: visible;}
+      /* ícones do céu animados (iguais aos do painel do Online) */
+      .da-icon .wi-core {transform-box: fill-box; transform-origin: center; animation: wiPulse 3.2s ease-in-out infinite;}
+      @keyframes wiPulse {0%, 100% {transform: scale(1);} 50% {transform: scale(1.07);}}
+      .da-icon .wi-moon {transform-box: fill-box; transform-origin: center; animation: wiMoon 6s ease-in-out infinite;}
+      @keyframes wiMoon {0%, 100% {transform: rotate(-4deg);} 50% {transform: rotate(4deg);}}
+      .da-icon .wi-star {animation: wiTwinkle 2.6s ease-in-out infinite;}
+      .da-icon .wi-star.s2 {animation-delay: .9s;} .da-icon .wi-star.s3 {animation-delay: 1.7s;}
+      @keyframes wiTwinkle {0%, 100% {opacity: .2;} 50% {opacity: 1;}}
+      .da-icon .wi-cloud {animation: wiDrift 7s ease-in-out infinite alternate;}
+      .da-icon .wi-cloud.d2 {animation-delay: -3.5s; animation-duration: 9s;}
+      @keyframes wiDrift {from {transform: translateX(-4px);} to {transform: translateX(4px);}}
+      .da-icon .wi-drop {animation: wiRain 1s linear infinite;}
+      .da-icon .wi-drop.d2 {animation-delay: .33s;} .da-icon .wi-drop.d3 {animation-delay: .66s;}
+      @keyframes wiRain {0% {transform: translateY(-6px); opacity: 0;} 25% {opacity: 1;} 100% {transform: translateY(10px); opacity: 0;}}
+      .da-icon .wi-flake {animation: wiSnow 2.4s linear infinite;}
+      .da-icon .wi-flake.d2 {animation-delay: 1.2s;}
+      @keyframes wiSnow {0% {transform: translate(-2px, -6px); opacity: 0;} 25% {opacity: 1;} 100% {transform: translate(3px, 10px); opacity: 0;}}
+      .da-icon .wi-bolt {animation: wiBolt 3s steps(1) infinite;}
+      @keyframes wiBolt {0%, 100% {opacity: 1;} 8% {opacity: .15;} 14% {opacity: 1;} 22% {opacity: .2;} 28% {opacity: 1;}}
+      .da-icon .wi-fog {animation: wiFog 5s ease-in-out infinite alternate;}
+      .da-icon .wi-fog.d2 {animation-delay: -2.5s;}
+      @keyframes wiFog {from {transform: translateX(-6px);} to {transform: translateX(6px);}}
+      @media (prefers-reduced-motion: reduce) {.da-icon * {animation: none !important;}}
       .da-temp {font-size: 52px; font-weight: 800; line-height: 1; letter-spacing: -1px;}
       .da-info {font-size: 12.5px; color: var(--txt-2); line-height: 1.55; min-width: 0;}
       .da-info b {color: var(--txt-1); font-weight: 600;}
@@ -14828,6 +14851,14 @@
       /* EPE fora do normal: passa para o início e fica com contorno vermelho */
       .da-epe-item.alert .da-epe-name {color: var(--red);}
       .da-epe-item.alert .da-epe-val {outline: 3px solid var(--red); outline-offset: 2px;}
+      /* cartão da meteorologia com o céu da hora do dia: noite, madrugada, dia, pôr do sol (pelas horas do sol do Open-Meteo) */
+      .da-sky {background: linear-gradient(180deg, var(--sky1, #3a8ad6), var(--sky2, #86c6f0)); border-color: transparent; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.22);}
+      .da-sky .da-title, .da-sky .da-title .material-icons, .da-sky .da-info, .da-sky .da-info b {color: #fff;}
+      .da-sky .da-sep {background: rgba(255,255,255,.35);}
+      .da-sky .da-tile {background: rgba(255,255,255,.17); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);}
+      .da-sky .da-tile .k, .da-sky .da-tile .s {color: rgba(255,255,255,.88);}
+      .da-sky .da-tile .k .material-icons {color: #fff;}
+      .da-sky .da-icon svg {filter: drop-shadow(0 2px 4px rgba(0,0,0,.18));}
       .da-updated {font-size: 11px; color: var(--txt-3); text-align: center; margin-top: -4px;}
     </style>
   </head>
@@ -14840,7 +14871,7 @@
       </div>
     </header>
     <div class="main-content">
-      <div class="da-box">
+      <div class="da-box da-sky" id="daSky">
         <div class="da-title"><span class="material-icons">thermostat</span><span id="daMeteoTitle">METEOROLOGIA</span></div>
         <div class="da-sep"></div>
         <div class="da-hero">
@@ -14936,23 +14967,35 @@
                         85: 'Aguaceiros de neve fracos', 86: 'Aguaceiros de neve fortes', 95: 'Trovoada', 96: 'Trovoada com granizo', 99: 'Trovoada forte com granizo'};
         return states[Number(code)] || 'Condições variáveis';
       }
-      function weatherIcon(code, isDay) {
+      function weatherIcon(code, isDay = 1) {
+        /* ícones cheios, com cor e sombra; as animações são as classes .wi-* do CSS (iguais no painel e na Mobile) */
         code = Number(code);
-        const sun = '<g stroke="#f5b400" stroke-width="4" stroke-linecap="round"><path d="M50 8V19 M50 81V92 M8 50H19 M81 50H92 M20 20L28 28 M72 72L80 80 M80 20L72 28 M28 72L20 80"/></g><circle cx="50" cy="50" r="17" fill="#f5b400"/>';
-        const moon = '<path d="M65 15 A35 35 0 1 0 85 70 A29 29 0 0 1 65 15Z" fill="#9fb3c8"/>';
-        const cloud = '<path d="M24 69 C9 69 7 49 23 43 C25 25 48 20 59 35 C75 25 94 37 91 55 C108 59 105 78 89 78 H25Z" fill="var(--cloud)" stroke="var(--cloud-line)" stroke-width="2"/>';
-        const rain = '<g stroke="#2f8fe0" stroke-width="5" stroke-linecap="round"><path d="M35 83L29 96"/><path d="M57 83L51 96"/><path d="M79 83L73 96"/></g>';
-        const flake = x => `<g stroke="#7fb3e6" stroke-width="3" stroke-linecap="round"><path d="M${x} 84V99 M${x - 7} 91.5H${x + 7} M${x - 5} 86.5L${x + 5} 96.5 M${x + 5} 86.5L${x - 5} 96.5"/></g>`;
-        const bolt = '<path d="M55 77L42 99H55L49 116L72 89H59L67 77Z" fill="#f5b400"/>';
-        const fog = '<g stroke="#9fb3c8" stroke-width="5" stroke-linecap="round"><path d="M17 81H85"/><path d="M25 92H77"/><path d="M32 103H70"/></g>';
-        let body = cloud, box = '0 12 115 72';
-        if (code === 0) { body = isDay ? sun : moon; box = '0 0 100 100'; }
-        else if (code === 1 || code === 2) { body = (isDay ? sun : moon) + cloud; box = '0 4 115 78'; }
-        else if ([45, 48].includes(code)) { body = cloud + fog; box = '0 12 115 96'; }
-        else if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) { body = cloud + rain; box = '0 12 115 92'; }
-        else if ([71, 73, 75, 77, 85, 86].includes(code)) { body = cloud + flake(35) + flake(70); box = '0 12 115 92'; }
-        else if ([95, 96, 99].includes(code)) { body = cloud + rain + bolt; box = '0 12 115 108'; }
-        return `<svg viewBox="${box}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+        const u = 'wi' + Math.random().toString(36).slice(2, 8);   /* ids únicos dos gradientes, caso haja mais de um ícone na página */
+        const defs = `<defs><radialGradient id="${u}s" cx=".4" cy=".35"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f7a600"/></radialGradient>` +
+          `<linearGradient id="${u}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd8e3"/></linearGradient>` +
+          `<linearGradient id="${u}d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa7b6"/><stop offset="1" stop-color="#6b7889"/></linearGradient>` +
+          `<filter id="${u}f" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity=".28"/></filter></defs>`;
+        const sun = (x, y, r) => `<g class="wi-core" filter="url(#${u}f)"><circle cx="${x}" cy="${y}" r="${r + 9}" fill="#ffd34d" opacity=".28"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${u}s)"/></g>`;
+        const moon = (x, y, k) => `<g class="wi-moon" filter="url(#${u}f)"><path transform="translate(${x} ${y}) scale(${k})" d="M8 -28a26 26 0 1 0 22 38A21 21 0 0 1 8 -28z" fill="#f3e9b5"/></g>`;
+        const stars = '<circle class="wi-star" cx="78" cy="20" r="2.4" fill="#fff6cc"/><circle class="wi-star s2" cx="88" cy="40" r="1.8" fill="#fff6cc"/><circle class="wi-star s3" cx="66" cy="10" r="1.6" fill="#fff6cc"/>';
+        const cloud = (g, dx, dy, cls = '') => `<g class="wi-cloud${cls}"><path transform="translate(${dx} ${dy})" filter="url(#${u}f)" d="M28 78h46a16 16 0 0 0 2-32 22 22 0 0 0-42-6 15 15 0 0 0-6 38z" fill="url(#${u}${g})"/></g>`;
+        const drops = '<g stroke="#2f8fe0" stroke-width="4" stroke-linecap="round"><path class="wi-drop" d="M36 86l-4 9"/><path class="wi-drop d2" d="M52 86l-4 9"/><path class="wi-drop d3" d="M68 86l-4 9"/></g>';
+        const flake = (x, cls) => `<g class="wi-flake ${cls}" stroke="#9cc8f0" stroke-width="3" stroke-linecap="round"><path d="M${x} 84V98 M${x - 7} 91H${x + 7} M${x - 5} 86L${x + 5} 96 M${x + 5} 86L${x - 5} 96"/></g>`;
+        const sideDrops = '<g stroke="#2f8fe0" stroke-width="4" stroke-linecap="round"><path class="wi-drop" d="M32 86l-4 9"/><path class="wi-drop d3" d="M74 86l-4 9"/></g>';   /* trovoada: chuva dos lados, o raio ao meio */
+        const bolt = '<path class="wi-bolt" d="M54 80l-10 16h9l-5 12 16-19h-9l6-9z" fill="#f7b500"/>';
+        const fog = '<g stroke="#9aa7b6" stroke-width="5" stroke-linecap="round"><path class="wi-fog" d="M20 90h60"/><path class="wi-fog d2" d="M28 100h46"/></g>';
+        const light = isDay ? sun(36, 36, 14) : moon(30, 34, .75);
+        let body;
+        if (code === 0) body = isDay ? sun(50, 50, 20) : moon(50, 54, 1) + stars;
+        else if (code === 1 || code === 2) body = light + cloud('c', 8, 6);
+        else if (code === 3) body = cloud('d', -6, -8, ' d2') + cloud('c', 6, 4);
+        else if ([45, 48].includes(code)) body = cloud('c', 0, -6) + fog;
+        else if ([80, 81, 82].includes(code)) body = light + cloud('c', 6, -2) + drops;
+        else if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67].includes(code)) body = cloud('d', 0, -6) + drops;
+        else if ([71, 73, 75, 77, 85, 86].includes(code)) body = cloud('c', 0, -6) + flake(38, '') + flake(64, 'd2');
+        else if ([95, 96, 99].includes(code)) body = cloud('d', 0, -8) + sideDrops + bolt;
+        else body = cloud('c', 0, 0);
+        return `<svg viewBox="0 0 100 110" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">${defs}${body}</svg>`;
       }
       function windDirection(deg) {
         if (!num(deg)) return '';
@@ -14963,7 +15006,7 @@
         try {
           const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LOC.lat + '&longitude=' + LOC.lng +
             '&current=temperature_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
-            '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Europe%2FLisbon&forecast_days=1';
+            '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset&timezone=Europe%2FLisbon&forecast_days=1';
           const r = await fetch(url, {cache: 'no-store'});
           if (!r.ok) throw new Error('HTTP ' + r.status);
           const d = await r.json(), c = d.current || {}, day = d.daily || {};
@@ -14976,11 +15019,36 @@
           setText('daWindSub', [windDirection(c.wind_direction_10m), num(c.wind_gusts_10m) ? `rajadas ${fmt(c.wind_gusts_10m)} km/h` : ''].filter(Boolean).join(' · ') || ' ');
           setText('daRain', `${fmt(c.precipitation, 1)} mm`);
           setText('daRainSub', num(day.precipitation_sum?.[0]) ? `Hoje: ${fmt(day.precipitation_sum[0], 1)} mm` : ' ');
+          if (day.sunrise?.[0] && day.sunset?.[0]) { SUN.rise = new Date(day.sunrise[0]); SUN.set = new Date(day.sunset[0]); paintSky(); }
           updated.meteo = new Date(); showUpdated();
         } catch (err) {
           console.error('[Análise de Perigo] Meteorologia:', err);
           if (!updated.meteo) setText('daResumo', 'Sem dados meteorológicos de momento.');
         }
+      }
+      /* céu do cartão: cores (topo, fundo) em pontos do dia, à volta do nascer e do pôr do sol; entre pontos mistura-se aos poucos */
+      const SUN = {rise: null, set: null};
+      const SKY = {night: ['#0d1b36', '#1f3a66'], dawn: ['#2c4777', '#d9826a'], sunrise: ['#5a8fd0', '#f6c07f'], day: ['#3a8ad6', '#86c6f0'],
+                   golden: ['#4b7fc4', '#f3a35c'], dusk: ['#30416f', '#cf6a5c']};
+      function mixHex(a, b, t) {
+        const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+        const x = p(a), y = p(b);
+        return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
+      }
+      function paintSky() {
+        const card = document.getElementById('daSky');
+        if (!card) return;
+        const now = new Date(), min = d => d.getHours() * 60 + d.getMinutes();
+        const rise = SUN.rise ? min(SUN.rise) : 7 * 60 + 30, set = SUN.set ? min(SUN.set) : 17 * 60 + 30;   /* sem dados: horas típicas de inverno */
+        const pts = [[0, SKY.night], [rise - 70, SKY.night], [rise - 25, SKY.dawn], [rise + 20, SKY.sunrise], [rise + 110, SKY.day],
+                     [set - 110, SKY.day], [set - 25, SKY.golden], [set + 20, SKY.dusk], [set + 70, SKY.night], [1440, SKY.night]];
+        const m = min(now);
+        let i = 0;
+        while (i < pts.length - 2 && m >= pts[i + 1][0]) i++;
+        const [t0, c0] = pts[i], [t1, c1] = pts[i + 1];
+        const t = t1 > t0 ? Math.max(0, Math.min(1, (m - t0) / (t1 - t0))) : 0;
+        card.style.setProperty('--sky1', mixHex(c0[0], c1[0], t));
+        card.style.setProperty('--sky2', mixHex(c0[1], c1[1], t));
       }
       /* ======================= PERIGO DE INCÊNDIO RURAL (IPMA) ======================= */
       function gauge(level, w) {
@@ -15050,6 +15118,8 @@
         try { if (localStorage.getItem('sgo-theme') === 'dark') document.body.classList.add('dark-mode'); } catch (e) {}
         const fy = document.getElementById('footerYear');
         if (fy) fy.textContent = new Date().getFullYear();
+        paintSky();
+        setInterval(paintSky, 60000);
         loadEPE();
         await loadCorpInfo();
         loadMeteo();
@@ -37079,7 +37149,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.13 - 2026-12-13 - Nova pagina Analise de Perigo (meteorologia, PIR do IPMA, 4 EPE); os EPE saem das Ocorrencias em Curso';
+  window.CB360_BUILD='v23.15 - 2026-12-13 - Analise de Perigo: icones do ceu animados e cartao da meteorologia com o ceu da hora do dia';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
