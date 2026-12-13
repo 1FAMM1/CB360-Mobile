@@ -677,6 +677,10 @@
             <div>Ocorrências em Curso</div>
             <span class="bdg">0</span>
           </button>
+          <button class="mbtn" data-module="danger_analytics" onclick="selBtn(this); setTimeout(()=> __go('DangerAnalytics.html'), 100)">
+            <span class="material-icons">thermostat</span>
+            <div>Análise de Perigo</div>
+          </button>
           <button class="mbtn" data-module="fomio" onclick="selBtn(this); setTimeout(()=> __go('FomioPage.html'), 100)">
             <span class="material-icons">diversity_3</span>
             <div>Equipas de Serviço</div>
@@ -13832,26 +13836,12 @@
       /* ============================================================
       CARDS / SURFACES
       ============================================================ */
-      .epe-container, .occurrences-container {background: var(--surface); padding: 16px; border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--sh-md);
+      .occurrences-container {background: var(--surface); padding: 16px; border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--sh-md);
                                                transition: background var(--ease), box-shadow var(--ease), border-color var(--ease); animation: fadeIn 0.4s ease-out;}
-      .epe-container h1, .occurrences-container h1 {text-align: center; font-size: clamp(0.85em, 4vw, 1em); font-weight: 700; letter-spacing: 0.5px; color: var(--txt-1); position: relative;}
-      .epe-container h1::after, .occurrences-container h1::after {content: ""; display: block; height: 1px; background: var(--border); margin: 14px auto; width: 90%;}
+      .occurrences-container h1 {text-align: center; font-size: clamp(0.85em, 4vw, 1em); font-weight: 700; letter-spacing: 0.5px; color: var(--txt-1); position: relative;}
+      .occurrences-container h1::after {content: ""; display: block; height: 1px; background: var(--border); margin: 14px auto; width: 90%;}
       .title-row {display: inline-flex; align-items: center; gap: 8px;}
       .title-row .material-icons {font-size: 1.15em; color: var(--red-icon);}
-      .epe-grid {display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 10px;}
-      .epe-item {display: flex; flex-direction: column; gap: 8px;}
-      .epe-title {font-size: clamp(0.7em, 3vw, 0.85em); font-weight: 700; color: var(--txt-2); text-align: center; text-transform: uppercase; letter-spacing: 1px;}
-      .message {text-align: center; font-weight: 700; padding: clamp(8px, 2vw, 10px) clamp(10px, 3vw, 15px); border-radius: var(--r-sm); font-size: clamp(0.85em, 2.5vw, 1em);
-                box-shadow: var(--sh-sm); animation: fadeIn 0.4s ease-out;}
-      /* níveis EPE com as cores do BTO da ANEPC */
-      .epe-level-0 {background: #ffffff; color: #000; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18);}
-      .epe-level-1 {background: #bfbfbf; color: #000;}
-      .epe-level-2 {background: #7f7f7f; color: #fff;}
-      .epe-level-3 {background: #4d4d4d; color: #fff;}
-      .epe-level-4 {background: #000000; color: #fff;}
-      .message.loading {background: var(--blue); color: #fff;}
-      .message.error {background: var(--red); color: #fff;}
-      .message.empty {background: var(--txt-3); color: #fff;}
       .stats-badge {display: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 50px; padding: 6px 15px; margin: 0 auto; justify-content: center; align-items: center;
                     gap: clamp(15px, 4vw, 25px); box-shadow: var(--sh-sm); font-weight: 700; font-size: clamp(0.85em, 2.5vw, 1em); max-width: fit-content; color: var(--txt-1); animation: fadeIn 0.4s ease-out;}
       .stat-item {display: flex; align-items: center; gap: 5px; white-space: nowrap;}
@@ -14006,7 +13996,6 @@
         .header-title {font-size: 16px;}
         .main-content {padding-left: 12px; padding-right: 12px;}
         .cards-container {grid-template-columns: 1fr;}
-        .epe-grid {gap: 10px;}
       }
       @media (min-width: 769px) {
         .main-content {max-width: 700px;}
@@ -14047,19 +14036,6 @@
       <h2 id="corpInfo" style="display: none;"></h2>
     </header>
     <div class="main-content">
-      <div class="epe-container">
-        <h1><span class="title-row"><span class="material-icons">warning</span>ESTADOS DE PRONTIDÃO ESPECIAL</span></h1>
-        <div class="epe-grid">
-          <div class="epe-item">
-            <div class="epe-title">EPE DECIR</div>
-            <div id="epedecir" class="message loading">Carregando...</div>
-          </div>
-          <div class="epe-item">
-            <div class="epe-title">EPE DIOPS</div>
-            <div id="epediops" class="message loading">Carregando...</div>
-          </div>
-        </div>
-      </div>
       <div class="occurrences-container">
         <h1><span class="title-row"><span class="material-icons">local_fire_department</span>OCORRÊNCIAS EM CURSO</span></h1>
         <div id="statsBadge" class="stats-badge">
@@ -14280,53 +14256,7 @@
           console.error('Erro silencioso:', err);
         }
       }
-      /* =========================== EPE LOADING =========================== */
-      let controllerEpe, controllerOcorrencias;
-      async function LoadEPE() {
-        if (controllerEpe) controllerEpe.abort();
-        controllerEpe = new AbortController();
-        const corpOperNr = localStorage.getItem("currentCorpOperNr");
-        if (!corpOperNr) return;
-        try {
-          const headers = getSupabaseHeaders();
-          headers['x-my-corpo'] = corpOperNr;
-          const response = await fetch(
-            `${SUPABASE_URL}/rest/v1/epe_status?select=epe_type,epe&corp_oper_nr=eq.${corpOperNr}`, {
-              signal: controllerEpe.signal,
-              headers: headers
-            }
-          );
-          if (!response.ok) throw new Error(`Erro Supabase: ${response.status}`);
-          const epeData = await response.json();
-          const epeDecirStatus = document.getElementById('epedecir');
-          const epeDiopsStatus = document.getElementById('epediops');
-          if (!epeDecirStatus || !epeDiopsStatus) return;
-          epeDecirStatus.className = 'message';
-          epeDiopsStatus.className = 'message';
-          const levelMap = {'EPN': 'epe-level-0', 'EPE NORMAL': 'epe-level-0', 'EPE I': 'epe-level-1', 'EPE II': 'epe-level-2', 'EPE III': 'epe-level-3', 'EPE IV': 'epe-level-4',
-                            'Monitorização': 'epe-level-0', 'MONITORIZAÇÃO': 'epe-level-0', 'Nível I': 'epe-level-1', 'NÍVEL I': 'epe-level-1', 'Nível II': 'epe-level-2',
-                            'NÍVEL II': 'epe-level-2', 'Nível III': 'epe-level-3', 'NÍVEL III': 'epe-level-3', 'Nível IV': 'epe-level-4', 'NÍVEL IV': 'epe-level-4'};
-          const decir = epeData.find(item => item.epe_type === 'epe-decir');
-          if (decir) {
-            epeDecirStatus.textContent = decir.epe; epeDecirStatus.classList.add(levelMap[decir.epe] || 'empty');
-          } else {
-            epeDecirStatus.textContent = 'N/D';
-            epeDecirStatus.classList.add('empty');
-          }
-          const diops = epeData.find(item => item.epe_type === 'epe-diops');
-          if (diops) {
-            epeDiopsStatus.textContent = diops.epe;
-            epeDiopsStatus.classList.add(levelMap[diops.epe] || 'empty');
-          } else {
-            epeDiopsStatus.textContent = 'N/D';
-            epeDiopsStatus.classList.add('empty');
-          }
-        } catch (error) {
-          if (error.name !== 'AbortError') {
-            console.error('❌ Erro ao carregar EPE:', error);
-          }
-        }
-      }
+      let controllerOcorrencias;
       /* ======================= OCCURRENCE LOADING ======================== */
       async function LoadOccurrences() {
         if (controllerOcorrencias) controllerOcorrencias.abort();
@@ -14771,12 +14701,10 @@
         loadCorpInfo();
         const fy = document.getElementById('footerYear');
         if (fy) fy.textContent = new Date().getFullYear();
-        LoadEPE();
         LoadOccurrences();
-        setInterval(() => { if (!document.hidden) LoadEPE(); }, 8000);
         setInterval(() => { if (!document.hidden) LoadOccurrences(); }, 8000);
         document.addEventListener('visibilitychange', () => {
-          if (!document.hidden) { LoadEPE(); LoadOccurrences(); }
+          if (!document.hidden) LoadOccurrences();
         });
       });
       document.getElementById('occurrencePopup').addEventListener('click', function(e) {
@@ -14788,6 +14716,353 @@
   </body>
   </html>
 </script>
+<script type="text/x-cb360" data-page="DangerAnalytics"><!DOCTYPE html>
+  <html lang="pt-PT" style="background-color: #0f1117;">
+  <head>
+    <\script>
+      (function() {
+        try {
+          if (localStorage.getItem('sgo-theme') === 'dark') {
+            document.documentElement.classList.add('dark-mode');
+          }
+        } catch (e) {}
+      })();
+    <\/script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CB360 Mobile">
+    <meta name="theme-color" content="#0f1117">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/icon?family=Material+Icons" onload="this.onload=null;this.rel='stylesheet'">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+    </noscript>
+    <title>CB360 Mobile - Análise de Perigo</title>
+    <style>
+      @view-transition {navigation: auto;}
+      /* ============================================================
+      VARIABLES
+      ============================================================ */
+      :root {--red: #c62828; --red-dark: #8b0000; --red-light: rgba(198, 40, 40, 0.10); --red-icon: #c62828; --bg: #f4f3f1; --surface: #dddddd; --surface-2: #edecea;
+             --border: rgba(0, 0, 0, 0.07); --txt-1: #1c1b1a; --txt-2: #5c5651; --txt-3: #9a928c; --sh-sm: 0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.04);
+             --sh-md: 0 4px 12px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04); --sh-lg: 0 8px 24px rgba(0,0,0,0.10), 0 2px 8px rgba(0,0,0,0.05);
+             --header-h: 60px; --footer-h: 50px; --r-sm: 12px; --r-md: 15px; --r-lg: 20px; --ease: 0.2s cubic-bezier(0.4, 0, 0.2, 1); --blue: #0282fa;
+             --green: #2e7d32; --amber: #b8860b; --yellow: #d4ac0d; --orange: #d17a22;}
+      ::view-transition-old(root), ::view-transition-new(root) {animation-duration: 0.5s;}
+      .header, .footer {view-transition-name: none;}
+      /* ============================================================
+      DARK MODE
+      ============================================================ */
+      .dark-mode {--bg: #141312; --surface: #1f1e1c; --surface-2: #2a2826; --border: rgba(255, 255, 255, 0.07); --txt-1: #f0ede8; --txt-2: #a09890; --txt-3: #5a5450;
+                  --sh-sm: 0 1px 3px rgba(0,0,0,0.30); --sh-md: 0 4px 12px rgba(0,0,0,0.40); --sh-lg: 0 8px 24px rgba(0,0,0,0.50); --red-light: rgba(198, 40, 40, 0.14); --blue: #6cb8ff;}
+      /* ============================================================
+      ICON ALIGNMENT FIX — centra o glyph do Material Icons com o texto
+      ============================================================ */
+      .material-icons {display: inline-block; vertical-align: middle; line-height: 1; font-size: 20px; white-space: nowrap; word-wrap: normal; direction: ltr;}
+      html {scrollbar-width: none; background: var(--red-dark);}
+      * {margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;}
+      body {font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--txt-1); height: 100dvh; overflow: hidden; display: flex;
+            flex-direction: column; user-select: none; transition: background var(--ease), color var(--ease);}
+      /* ============================================================
+      HEADER
+      ============================================================ */
+      .header {position: fixed; top: 0; left: 0; right: 0; height: var(--header-h); background: linear-gradient(to right, var(--red-dark), var(--red)); display: flex; align-items: center;
+               justify-content: center; z-index: 1000; box-shadow: 0 2px 8px rgba(0,0,0,0.20);}
+      .header-logo {position: absolute; left: 14px; height: 50px; border-radius: 6px;}
+      .header-center {display: flex; flex-direction: column; align-items: center; gap: 1px;}
+      .header-title {font-size: 19px; font-weight: 700; letter-spacing: 1.5px; color: #fff;}
+      .header-sub {font-size: 10px; font-weight: 500; letter-spacing: 1.5px; color: rgba(255,255,255,0.75); text-transform: uppercase;}
+      /* ============================================================
+      MAIN CONTENT
+      ============================================================ */
+      .main-content {flex: 1; width: 100%; max-width: 700px; margin: 0 auto; overflow-y: auto; overflow-x: hidden; padding: calc(var(--header-h) + 14px) 16px calc(var(--footer-h) + 20px);
+                     display: flex; flex-direction: column; gap: 14px; background: var(--bg); scrollbar-width: none; transition: background var(--ease);}
+      .main-content::-webkit-scrollbar {display: none;}
+      .footer {position: fixed; bottom: 0; left: 0; right: 0; height: var(--footer-h); background: linear-gradient(to right, var(--red-dark), var(--red)); display: flex; align-items: center;
+               justify-content: center; box-shadow: 0 -2px 8px rgba(0,0,0,0.18); z-index: 1000;}
+      .footer-content {text-align: center;}
+      .powered-by {font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.85);}
+      .footer-year {font-size: 9px; color: rgba(255,255,255,0.45); margin-top: 1px;}
+      .footer strong {color: inherit;}
+      @keyframes fadeIn {from {opacity: 0;} to {opacity: 1;}}
+      @media (max-width: 480px) {.header-title {font-size: 16px;} .main-content {padding-left: 12px; padding-right: 12px;}}
+      /* ============================================================
+      ANÁLISE DE PERIGO
+      ============================================================ */
+      .da-box {background: var(--surface); padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--sh-md); animation: fadeIn 0.4s ease-out;}
+      .da-title {display: flex; align-items: center; justify-content: center; gap: 8px; font-size: clamp(0.85em, 4vw, 1em); font-weight: 700; letter-spacing: 0.5px; color: var(--txt-1); text-align: center;}
+      .da-title .material-icons {font-size: 1.15em; color: var(--red-icon);}
+      .da-title::after {content: none;}
+      .da-sep {height: 1px; background: var(--border); margin: 12px auto 14px; width: 90%;}
+      .da-hero {display: flex; align-items: center; gap: 14px;}
+      .da-icon {flex: none; width: 74px; height: 64px; --cloud: #b9c6d3; --cloud-line: #ffffff;}
+      .dark-mode .da-icon {--cloud: #dce6f1; --cloud-line: #ffffff;}
+      .da-temp {font-size: 52px; font-weight: 800; line-height: 1; letter-spacing: -1px;}
+      .da-info {font-size: 12.5px; color: var(--txt-2); line-height: 1.55; min-width: 0;}
+      .da-info b {color: var(--txt-1); font-weight: 600;}
+      .da-tiles {display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px;}
+      .da-tile {background: var(--surface-2); border-radius: var(--r-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0;}
+      .da-tile .k {display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; color: var(--txt-3); text-transform: uppercase; letter-spacing: .8px;}
+      .da-tile .k .material-icons {font-size: 15px; color: var(--red-icon);}
+      .da-tile .v {font-size: 21px; font-weight: 800;}
+      .da-tile .s {font-size: 11.5px; color: var(--txt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      .da-pir {display: flex; flex-direction: column; align-items: center; color: var(--txt-1);}
+      .da-pir svg {max-width: 100%;}
+      .da-level {font-size: 17px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; margin-top: 2px;}
+      .da-sub {font-size: 11.5px; color: var(--txt-2); text-align: center; margin-top: 2px;}
+      .da-note {font-size: 13px; color: var(--txt-2); text-align: center; padding: 10px 4px;}
+      .da-epe {display: grid; grid-template-columns: 1fr 1fr; gap: 12px;}
+      .da-epe-item {display: flex; flex-direction: column; gap: 6px;}
+      .da-epe-name {font-size: 11px; font-weight: 700; color: var(--txt-2); text-align: center; text-transform: uppercase; letter-spacing: 1px;}
+      .da-epe-val {text-align: center; font-weight: 700; padding: 9px 6px; border-radius: var(--r-sm); font-size: 13.5px; box-shadow: var(--sh-sm);}
+      /* níveis EPE com as cores do BTO da ANEPC */
+      .epe-level-0 {background: #ffffff; color: #000; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18);}
+      .epe-level-1 {background: #bfbfbf; color: #000;}
+      .epe-level-2 {background: #7f7f7f; color: #fff;}
+      .epe-level-3 {background: #4d4d4d; color: #fff;}
+      .epe-level-4 {background: #000000; color: #fff;}
+      .epe-empty {background: var(--txt-3); color: #fff;}
+      /* EPE fora do normal: passa para o início e fica com contorno vermelho */
+      .da-epe-item.alert .da-epe-name {color: var(--red);}
+      .da-epe-item.alert .da-epe-val {outline: 3px solid var(--red); outline-offset: 2px;}
+      .da-updated {font-size: 11px; color: var(--txt-3); text-align: center; margin-top: -4px;}
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <img id="corpLogo" class="header-logo" alt="" style="display:none;" onerror="this.style.display='none';" onload="this.style.display='block';">
+      <div class="header-center">
+        <span class="header-title">ANÁLISE DE PERIGO</span>
+        <span class="header-sub">Meteorologia · PIR · Estados de Alerta</span>
+      </div>
+    </header>
+    <div class="main-content">
+      <div class="da-box">
+        <div class="da-title"><span class="material-icons">thermostat</span><span id="daMeteoTitle">METEOROLOGIA</span></div>
+        <div class="da-sep"></div>
+        <div class="da-hero">
+          <div class="da-icon" id="daIcon"></div>
+          <div class="da-temp" id="daTemp">--°</div>
+          <div class="da-info"><b id="daResumo">A consultar…</b><br><span id="daMinMax">Mín. --° | Máx. --°</span><br><span id="daSens">Sensação térmica: --°</span></div>
+        </div>
+        <div class="da-tiles">
+          <div class="da-tile"><div class="k"><span class="material-icons">air</span>Vento</div><div class="v" id="daWind">--</div><div class="s" id="daWindSub">&nbsp;</div></div>
+          <div class="da-tile"><div class="k"><span class="material-icons">water_drop</span>Precipitação</div><div class="v" id="daRain">--</div><div class="s" id="daRainSub">&nbsp;</div></div>
+        </div>
+      </div>
+      <div class="da-box">
+        <div class="da-title"><span class="material-icons">local_fire_department</span><span id="daPirTitle">PERIGO DE INCÊNDIO RURAL</span></div>
+        <div class="da-sep"></div>
+        <div class="da-pir" id="daPir"><div class="da-note">A consultar o IPMA…</div></div>
+      </div>
+      <div class="da-box">
+        <div class="da-title"><span class="material-icons">warning</span>ESTADOS DE PRONTIDÃO ESPECIAL</div>
+        <div class="da-sep"></div>
+        <div class="da-epe" id="daEpe"><div class="da-note" style="grid-column: 1 / -1;">A carregar…</div></div>
+      </div>
+      <div class="da-updated" id="daUpdated"></div>
+    </div>
+    <footer class="footer">
+      <div class="footer-content">
+        <div class="powered-by">
+          Powered by Fábio Martins · Sistemas de Informação · Grupo CB360
+        </div>
+        <div class="footer-year">
+          © 2023–<span id="footerYear"></span> · Sistema CB360 Mobile
+        </div>
+      </div>
+    </footer>
+    <\script>
+      /* ===================== SUPABASE CONFIGURATION ====================== */
+      const SUPABASE_URL = 'https://rjkbodfqsvckvnhjwmhg.supabase.co';
+      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqa2JvZGZxc3Zja3ZuaGp3bWhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDgxNjM3NjQsImV4cCI6MjA2MzczOTc2NH0.jX5OPZkz1JSSwrahCoFzqGYw8tYkgE8isbn12uP43-0';
+      const RISK_API = 'https://cb-360-app.vercel.app/api/ipmaFireRisk';
+      const EPE_TYPES = [{type: 'epe-decir', name: 'DECIR'}, {type: 'epe-diops', name: 'DIOPS'}, {type: 'epe-nrbq', name: 'DIONRBQ'}, {type: 'epe-diracaero', name: 'DIRACAERO'}];
+      const EPE_CLASS = {'EPN': 0, 'EPE NORMAL': 0, 'MONITORIZAÇÃO': 0, 'EPE I': 1, 'NÍVEL I': 1, 'EPE II': 2, 'NÍVEL II': 2, 'EPE III': 3, 'NÍVEL III': 3, 'EPE IV': 4, 'NÍVEL IV': 4};
+      const LEVEL_COLORS = ['#4a9a2f', '#e0c800', '#f08a1c', '#d4262c', '#7a1f3a'];
+      const LEVEL_TEXT = ['#3d8a24', '#a68f00', '#d87412', '#c62828', '#9c2b4d'];   /* versões mais escuras para o texto se ler no fundo claro */
+      const LOC = {council: '', district: '', city: '', lat: null, lng: null};
+      const updated = {meteo: null, pir: null, epe: null};
+      function getCorp() {return localStorage.getItem("currentCorpOperNr");}
+      function getNInt() {return localStorage.getItem("currentCorpNint");}
+      function getSupabaseHeaders() {
+        return {'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${localStorage.getItem("authToken")}`, 'Content-Type': 'application/json',
+                'x-my-corpo': getCorp(), 'x-my-nint': getNInt()};
+      }
+      function escapeHtml(v) {
+        return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+      }
+      const num = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+      const fmt = (v, d = 0) => num(v) ? Number(v).toFixed(d).replace('.', ',') : '--';
+      const hhmm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      const titleCase = t => String(t || '').toLowerCase().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/\s(De|Da|Do|Das|Dos|E)\s/g, m => m.toLowerCase());
+      function setText(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
+      function showUpdated() {
+        const t = [updated.meteo, updated.pir, updated.epe].filter(Boolean).sort((a, b) => b - a)[0];
+        setText('daUpdated', t ? `Atualizado às ${hhmm(t)} · IPMA e Open-Meteo` : '');
+      }
+      /* ======================= CORPORATION LOADING ======================= */
+      async function loadCorpInfo() {
+        const logoEl = document.getElementById("corpLogo");
+        const cachedLogo = localStorage.getItem("cached_logo_url");
+        if (cachedLogo && logoEl) logoEl.src = cachedLogo;
+        const corp = getCorp();
+        if (!corp) return;
+        try {
+          const r = await fetch(`${SUPABASE_URL}/rest/v1/corporation_data?select=logo_url,corp_council,corp_district,corp_localitie,default_lat,default_lng&corp_oper_nr=eq.${encodeURIComponent(corp)}&limit=1`, {headers: getSupabaseHeaders()});
+          if (!r.ok) return;
+          const c = (await r.json())[0];
+          if (!c) return;
+          if (c.logo_url && c.logo_url.trim() !== cachedLogo) {
+            localStorage.setItem("cached_logo_url", c.logo_url.trim());
+            if (logoEl) logoEl.src = c.logo_url.trim();
+          }
+          LOC.council = c.corp_council || ''; LOC.district = c.corp_district || '';
+          LOC.city = c.corp_localitie || titleCase(c.corp_council);
+          if (num(c.default_lat) && num(c.default_lng)) { LOC.lat = Number(c.default_lat); LOC.lng = Number(c.default_lng); }
+          if (LOC.city) setText('daMeteoTitle', `METEOROLOGIA · ${LOC.city.toUpperCase()}`);
+        } catch (err) {
+          console.error('[Análise de Perigo] Corporação:', err);
+        }
+      }
+      /* ======================= METEOROLOGIA (Open-Meteo, como o painel) ======================= */
+      function weatherDescription(code) {
+        const states = {0: 'Céu limpo', 1: 'Maioritariamente limpo', 2: 'Parcialmente nublado', 3: 'Céu encoberto', 45: 'Nevoeiro', 48: 'Nevoeiro com geada', 51: 'Chuvisco fraco', 53: 'Chuvisco moderado',
+                        55: 'Chuvisco intenso', 56: 'Chuvisco gelado fraco', 57: 'Chuvisco gelado intenso', 61: 'Chuva fraca', 63: 'Chuva moderada', 65: 'Chuva forte', 66: 'Chuva gelada fraca', 67: 'Chuva gelada forte',
+                        71: 'Queda de neve fraca', 73: 'Queda de neve moderada', 75: 'Queda de neve forte', 77: 'Grãos de neve', 80: 'Aguaceiros fracos', 81: 'Aguaceiros moderados', 82: 'Aguaceiros fortes',
+                        85: 'Aguaceiros de neve fracos', 86: 'Aguaceiros de neve fortes', 95: 'Trovoada', 96: 'Trovoada com granizo', 99: 'Trovoada forte com granizo'};
+        return states[Number(code)] || 'Condições variáveis';
+      }
+      function weatherIcon(code, isDay) {
+        code = Number(code);
+        const sun = '<g stroke="#f5b400" stroke-width="4" stroke-linecap="round"><path d="M50 8V19 M50 81V92 M8 50H19 M81 50H92 M20 20L28 28 M72 72L80 80 M80 20L72 28 M28 72L20 80"/></g><circle cx="50" cy="50" r="17" fill="#f5b400"/>';
+        const moon = '<path d="M65 15 A35 35 0 1 0 85 70 A29 29 0 0 1 65 15Z" fill="#9fb3c8"/>';
+        const cloud = '<path d="M24 69 C9 69 7 49 23 43 C25 25 48 20 59 35 C75 25 94 37 91 55 C108 59 105 78 89 78 H25Z" fill="var(--cloud)" stroke="var(--cloud-line)" stroke-width="2"/>';
+        const rain = '<g stroke="#2f8fe0" stroke-width="5" stroke-linecap="round"><path d="M35 83L29 96"/><path d="M57 83L51 96"/><path d="M79 83L73 96"/></g>';
+        const flake = x => `<g stroke="#7fb3e6" stroke-width="3" stroke-linecap="round"><path d="M${x} 84V99 M${x - 7} 91.5H${x + 7} M${x - 5} 86.5L${x + 5} 96.5 M${x + 5} 86.5L${x - 5} 96.5"/></g>`;
+        const bolt = '<path d="M55 77L42 99H55L49 116L72 89H59L67 77Z" fill="#f5b400"/>';
+        const fog = '<g stroke="#9fb3c8" stroke-width="5" stroke-linecap="round"><path d="M17 81H85"/><path d="M25 92H77"/><path d="M32 103H70"/></g>';
+        let body = cloud, box = '0 12 115 72';
+        if (code === 0) { body = isDay ? sun : moon; box = '0 0 100 100'; }
+        else if (code === 1 || code === 2) { body = (isDay ? sun : moon) + cloud; box = '0 4 115 78'; }
+        else if ([45, 48].includes(code)) { body = cloud + fog; box = '0 12 115 96'; }
+        else if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) { body = cloud + rain; box = '0 12 115 92'; }
+        else if ([71, 73, 75, 77, 85, 86].includes(code)) { body = cloud + flake(35) + flake(70); box = '0 12 115 92'; }
+        else if ([95, 96, 99].includes(code)) { body = cloud + rain + bolt; box = '0 12 115 108'; }
+        return `<svg viewBox="${box}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+      }
+      function windDirection(deg) {
+        if (!num(deg)) return '';
+        return ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((Number(deg) % 360) + 360) % 360 / 45) % 8];
+      }
+      async function loadMeteo() {
+        if (!num(LOC.lat) || !num(LOC.lng)) return;   /* ainda sem localização (vem da corporação ou do concelho do IPMA) */
+        try {
+          const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LOC.lat + '&longitude=' + LOC.lng +
+            '&current=temperature_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
+            '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Europe%2FLisbon&forecast_days=1';
+          const r = await fetch(url, {cache: 'no-store'});
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const d = await r.json(), c = d.current || {}, day = d.daily || {};
+          document.getElementById('daIcon').innerHTML = weatherIcon(c.weather_code, c.is_day);
+          setText('daTemp', fmt(c.temperature_2m, 0) + '°');
+          setText('daResumo', weatherDescription(c.weather_code));
+          setText('daMinMax', `Mín. ${fmt(day.temperature_2m_min?.[0])}° | Máx. ${fmt(day.temperature_2m_max?.[0])}°`);
+          setText('daSens', `Sensação térmica: ${fmt(c.apparent_temperature)}°`);
+          setText('daWind', `${fmt(c.wind_speed_10m)} km/h`);
+          setText('daWindSub', [windDirection(c.wind_direction_10m), num(c.wind_gusts_10m) ? `rajadas ${fmt(c.wind_gusts_10m)} km/h` : ''].filter(Boolean).join(' · ') || ' ');
+          setText('daRain', `${fmt(c.precipitation, 1)} mm`);
+          setText('daRainSub', num(day.precipitation_sum?.[0]) ? `Hoje: ${fmt(day.precipitation_sum[0], 1)} mm` : ' ');
+          updated.meteo = new Date(); showUpdated();
+        } catch (err) {
+          console.error('[Análise de Perigo] Meteorologia:', err);
+          if (!updated.meteo) setText('daResumo', 'Sem dados meteorológicos de momento.');
+        }
+      }
+      /* ======================= PERIGO DE INCÊNDIO RURAL (IPMA) ======================= */
+      function gauge(level, w) {
+        const cx = 100, cy = 100, r1 = 48, r2 = 92;
+        const pt = (r, deg) => [cx + r * Math.cos(deg * Math.PI / 180), cy - r * Math.sin(deg * Math.PI / 180)];
+        const has = num(level), active = has ? Math.max(0, Math.min(4, Math.round(Number(level)))) : -1;
+        /* setor do nível atual destacado como no IPMA: maior e ligeiramente puxado para fora */
+        const seg = (c, i, ro, ri, off) => {
+          const a0 = 180 - i * 36, a1 = 180 - (i + 1) * 36;
+          const dd = pt(off, (a0 + a1) / 2).map((v, k) => v - (k ? cy : cx));
+          const mv = p => [p[0] + dd[0], p[1] + dd[1]];
+          const o0 = mv(pt(ro, a0)), o1 = mv(pt(ro, a1)), i1 = mv(pt(ri, a1)), i0 = mv(pt(ri, a0));
+          return `<path d="M${o0} A${ro} ${ro} 0 0 1 ${o1} L${i1} A${ri} ${ri} 0 0 0 ${i0} Z" fill="${c}"${off ? ' stroke="#fff" stroke-width="1.5" stroke-linejoin="round"' : ''}/>`;
+        };
+        let s = '';
+        LEVEL_COLORS.forEach((c, i) => { if (i !== active) s += seg(c, i, r2, r1, 0); });
+        if (active >= 0) {
+          s += seg(LEVEL_COLORS[active], active, r2 + 6, r1 - 2, 3);
+          const n = pt(86, 180 - (active + 0.5) * 36);
+          s += `<line x1="${cx}" y1="${cy}" x2="${n[0]}" y2="${n[1]}" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="14" fill="currentColor"/>`;
+        }
+        return `<svg viewBox="-8 -8 216 116" width="${w}" height="${Math.round(w * 116 / 216)}">${s}</svg>`;
+      }
+      async function loadRisk() {
+        const box = document.getElementById('daPir');
+        if (!LOC.council) { box.innerHTML = '<div class="da-note">A corporação não tem o concelho preenchido.</div>'; return; }
+        try {
+          const r = await fetch(RISK_API, {method: 'POST', headers: {'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('authToken')}`},
+                                           body: JSON.stringify({council: LOC.council, district: LOC.district})});
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+          if (!num(LOC.lat) && num(d.lat) && num(d.lng)) { LOC.lat = +Number(d.lat).toFixed(4); LOC.lng = +Number(d.lng).toFixed(4); loadMeteo(); }
+          setText('daPirTitle', `PERIGO DE INCÊNDIO RURAL · ${String(d.council || LOC.council).toUpperCase()}`);
+          box.innerHTML = gauge(d.level, 210) +
+            (num(d.level) ? `<div class="da-level" style="color:${LEVEL_TEXT[d.level]}">${escapeHtml(d.levelName)}</div>` : '<div class="da-level">Sem previsão</div>') +
+            '<div class="da-sub">Hoje · fonte IPMA</div>';
+          updated.pir = new Date(); showUpdated();
+        } catch (err) {
+          console.error('[Análise de Perigo] PIR:', err);
+          if (!updated.pir) box.innerHTML = `<div class="da-note">${escapeHtml(err.message || 'Sem dados do IPMA de momento.')}</div>`;
+        }
+      }
+      /* ======================= ESTADOS DE PRONTIDÃO ESPECIAL (epe_status) ======================= */
+      async function loadEPE() {
+        const corp = getCorp();
+        if (!corp) return;
+        try {
+          const r = await fetch(`${SUPABASE_URL}/rest/v1/epe_status?select=epe_type,epe&corp_oper_nr=eq.${encodeURIComponent(corp)}`, {headers: getSupabaseHeaders()});
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const rows = await r.json();
+          const list = EPE_TYPES.map((t, i) => {
+            const row = rows.find(x => x.epe_type === t.type);
+            const value = row ? String(row.epe || '').trim() : '';
+            const lvl = value ? EPE_CLASS[value.toUpperCase()] : undefined;
+            return {name: t.name, value: value || 'N/D', cls: lvl === undefined ? 'epe-empty' : `epe-level-${lvl}`, alert: lvl > 0, i};
+          }).sort((a, b) => (b.alert - a.alert) || (a.i - b.i));   /* fora do normal primeiro */
+          document.getElementById('daEpe').innerHTML = list.map(e =>
+            `<div class="da-epe-item${e.alert ? ' alert' : ''}"><div class="da-epe-name">${escapeHtml(e.name)}</div><div class="da-epe-val ${e.cls}">${escapeHtml(e.value)}</div></div>`).join('');
+          updated.epe = new Date(); showUpdated();
+        } catch (err) {
+          console.error('[Análise de Perigo] EPE:', err);
+          if (!updated.epe) document.getElementById('daEpe').innerHTML = '<div class="da-note" style="grid-column: 1 / -1;">Não foi possível carregar os estados de alerta.</div>';
+        }
+      }
+      /* ============================== INIT =============================== */
+      document.addEventListener('DOMContentLoaded', async function() {
+        try { if (localStorage.getItem('sgo-theme') === 'dark') document.body.classList.add('dark-mode'); } catch (e) {}
+        const fy = document.getElementById('footerYear');
+        if (fy) fy.textContent = new Date().getFullYear();
+        loadEPE();
+        await loadCorpInfo();
+        loadMeteo();
+        loadRisk();
+        setInterval(() => { if (!document.hidden) loadEPE(); }, 15000);
+        setInterval(() => { if (!document.hidden) { loadMeteo(); loadRisk(); } }, 15 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadEPE(); loadMeteo(); loadRisk(); } });
+      });
+    <\/script>
+  </body>
+  </html>
+</script>
+
 <script type="text/x-cb360" data-page="FomioPage"><!DOCTYPE html>
   <html lang="pt-PT" style="background-color: #0f1117;">
   <head>
@@ -36804,7 +37079,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.12 - 2026-12-12 - Escalas Profissional: em dezembro, seletor 2026/2027 em janeiro quando a escala do ano seguinte ja esta emitida';
+  window.CB360_BUILD='v23.13 - 2026-12-13 - Nova pagina Analise de Perigo (meteorologia, PIR do IPMA, 4 EPE); os EPE saem das Ocorrencias em Curso';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
