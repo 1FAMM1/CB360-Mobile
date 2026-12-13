@@ -31033,6 +31033,29 @@
       .contact .arc-ico {font-size: 16px; color: var(--txt-3, #888);}
       .contact.arc-item {background: var(--surface-2);}
       .contact .nint.lm {white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      /* lista de conversas no estilo WhatsApp: fundo liso, avatar maior, linha de separação a começar no texto,
+         hora em cima à direita e, por baixo, os ícones e o número de por ler; conversas por ler a negrito */
+      :root {--list-bg: #ffffff;}
+      .dark-mode {--list-bg: var(--surface);}
+      #contact-list .contact {position: relative; gap: 13px; padding: 0 14px; min-height: 72px; background: var(--list-bg); border-bottom: 0;}
+      #contact-list .contact::after {content: ''; position: absolute; left: 77px; right: 0; bottom: 0; height: 1px; background: var(--border);}
+      #contact-list .contact:hover {background: var(--surface-2);}
+      #contact-list .contact-avatar {width: 50px; height: 50px; min-width: 50px; font-size: 19px;}
+      #contact-list .contact.community-sub .contact-avatar {width: 42px; height: 42px; min-width: 42px;}
+      #contact-list .contact-info {padding: 11px 0; gap: 3px;}
+      #contact-list .contact-info .name {font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      #contact-list .contact-info .nint {font-size: 14px; color: var(--txt-2); opacity: .8;}
+      #contact-list .contact:has(.unread-badge) .nint.lm {color: var(--txt-1); font-weight: 600; opacity: 1;}
+      #contact-list .contact .typing-sub {font-size: 14px;}
+      #contact-list .contact-right {align-self: stretch; align-content: center; gap: 6px 6px; padding: 10px 0;}
+      #contact-list .contact-right .lm-time {order: 0;}
+      #contact-list .contact-right .contact-status {order: 1;}
+      #contact-list .contact-right .pin-ico {order: 2;}
+      #contact-list .contact-right .arc-ico {order: 3;}
+      #contact-list .contact-right .unread-slot {order: 4;}
+      #contact-list .unread-badge {background: #16a34a; min-width: 22px; height: 22px; line-height: 22px; font-size: 12px; padding: 0 6px; border-radius: 11px; margin: 0; box-shadow: none;}
+      .lm-tick {font-style: normal; font-weight: 700; letter-spacing: -3px; margin-right: 6px; color: var(--txt-3);}
+      .lm-tick.read {color: #53bdeb;}
       /* imagem do grupo (editor) */
       .grp-photo {display: flex; align-items: center; gap: 14px;}
       .grp-photo[hidden] {display: none;}
@@ -33169,7 +33192,7 @@
         else if (t === 'loc_req') txt = '📍 Pedido de localização';
         else txt = String(m.message || '').replace(/\s+/g, ' ').trim() || 'Mensagem';
         const mine = nintKey(m.n_int) === nintKey(currentUserNint);
-        if (mine) return `Tu: ${txt}`;
+        if (mine) return isSharedRef(String(ref)) ? `Tu: ${txt}` : txt;   /* nas privadas, em vez de "Tu:" vão os vistos ✓✓ */
         if (isSharedRef(String(ref))) return `${String(m.abv_name || '').split(' ')[0] || chatNameOf(m.n_int)}: ${txt}`;
         return txt;
       }
@@ -33178,13 +33201,14 @@
         if (!ref) return false;
         const k = lmKey(ref), at = new Date(m.created_at || Date.now()).getTime(), cur = window.cbLastMsg[k];
         if (cur && cur.at > at && cur.id !== m.id) return false;
-        window.cbLastMsg[k] = {id: m.id, at, text: cbMsgPreview(m, ref)};
+        const tick = !isSharedRef(String(ref)) && !m.deleted_at && nintKey(m.n_int) === nintKey(currentUserNint) ? (m.read_at ? 'read' : 'sent') : null;
+        window.cbLastMsg[k] = {id: m.id, at, text: cbMsgPreview(m, ref), tick};
         return true;
       }
       async function cbLoadLastMsgs() {
         const shared = ['geral'].concat(Object.keys(window.cbGroups || {})).map(r => `"${r}"`).join(',');
         const {data, error} = await supabaseClient.from('chat_messages')
-          .select('id, n_int, recipient_nint, message, message_type, file_name, abv_name, created_at, deleted_at')
+          .select('id, n_int, recipient_nint, message, message_type, file_name, abv_name, created_at, deleted_at, read_at')
           .eq('corp_oper_nr', localStorage.getItem("currentCorpOperNr"))
           .or(`n_int.eq.${currentUserNint},recipient_nint.eq.${currentUserNint},recipient_nint.in.(${shared})`)
           .order('created_at', {ascending: false}).limit(600);
@@ -33206,7 +33230,7 @@
         if (base && base.dataset.sub0 === undefined) base.dataset.sub0 = base.innerHTML;
         if (base) {
           base.classList.toggle('lm', !!lm);
-          base.innerHTML = lm ? escapeHTML(lm.text) : base.dataset.sub0;
+          base.innerHTML = lm ? `${lm.tick ? `<i class="lm-tick${lm.tick === 'read' ? ' read' : ''}">✓✓</i>` : ''}${escapeHTML(lm.text)}` : base.dataset.sub0;
         }
         let t = right && right.querySelector('.lm-time');
         if (lm && right) {
@@ -35873,7 +35897,7 @@
           }, payload => {
             const msg = payload.new;
             { const ref = cbConvRefOf(msg), lm = ref && window.cbLastMsg[lmKey(ref)];
-              if (lm && lm.id === msg.id) { lm.text = cbMsgPreview(msg, ref); arrangeContactList(); } }
+              if (lm && lm.id === msg.id) { cbNoteLastMsg(msg); arrangeContactList(); } }   /* apagada, editada ou lida (vistos) */
             if (msg.message_type === 'poll' && msg.payload) refreshPollEl(msg);   /* votos de outros */
             if (currentChat && currentChat !== 'null' && msgInCurrentChat(msg) && (msg.pinned_at || String(msg.id) === String(pinnedMsgId))) refreshPinned();
             if (msg.message_type === 'inem' && msg.ack_at) inemAckDone(msg.id, msg.ack_at);   /* confirmado noutro aparelho */
@@ -37411,7 +37435,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.22 - 2026-12-13 - Chat: a lista abre ja arrumada por seccoes';
+  window.CB360_BUILD='v23.23 - 2026-12-13 - Chat: lista de conversas no estilo WhatsApp (vistos, por ler a negrito, icones na 2.a linha)';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
