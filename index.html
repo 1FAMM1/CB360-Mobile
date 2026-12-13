@@ -31030,6 +31030,8 @@
       .contact-right {flex-wrap: wrap; justify-content: flex-end; max-width: 110px;}
       .contact-right .lm-time {flex-basis: 100%; text-align: right; font-size: 11.5px; color: var(--txt-3); white-space: nowrap;}
       .contact:has(.unread-badge) .lm-time {color: #16a34a; font-weight: 700;}
+      .contact .arc-ico {font-size: 16px; color: var(--txt-3, #888);}
+      .contact.arc-item {background: var(--surface-2);}
       .contact .nint.lm {white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
       /* imagem do grupo (editor) */
       .grp-photo {display: flex; align-items: center; gap: 14px;}
@@ -33104,8 +33106,10 @@
         document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn) menu.hidden = true; });
       }
       /* ===================== LISTA POR SECÇÕES =====================
-         Chat Geral e Central no topo; depois Fixadas, Conversas recentes (a mais recente primeiro, com a última mensagem),
-         Grupos sem conversa, Contactos sem conversa e, no fim, as Arquivadas. Só move as linhas: nada volta a ser pedido. */
+         Chat Geral e Central no topo; depois Fixadas, Conversas recentes com pessoas (a mais recente primeiro, com a última mensagem),
+         Grupos (sempre aqui, os com conversa mais recente em cima),
+         Contactos sem conversa. Arquivar esconde só a CONVERSA: o contacto/grupo continua em Contactos/Grupos
+         (sem a última mensagem) e a conversa fica em "Arquivadas", que abre e fecha. Só move as linhas: nada volta a ser pedido. */
       window.cbLastMsg = {};   /* conversa -> {id, at, text} */
       const lmKey = ref => isSharedRef(String(ref)) ? String(ref) : nintKey(ref);
       function cbConvRefOf(m) {
@@ -33176,11 +33180,12 @@
       function arrangeContactList(listEl) {
         listEl = listEl || document.getElementById("contact-list");
         if (!listEl) return;
-        listEl.querySelectorAll(':scope > .list-sec, :scope > .archived-row').forEach(x => x.remove());
+        listEl.querySelectorAll(':scope > .list-sec, :scope > .archived-row, :scope > .arc-item').forEach(x => x.remove());
         /* blocos: cada linha com as linhas das comunidades que estão por baixo dela */
         const blocks = [];
         [...listEl.children].forEach(el => {
           if (!el.classList.contains('contact')) return;
+          if (el.classList.contains('arc-item')) return;
           if (el.classList.contains('community-sub') && blocks.length) { blocks[blocks.length - 1].els.push(el); return; }
           if (el.dataset.ord === undefined) el.dataset.ord = String(blocks.length);
           blocks.push({el, els: [el], key: el.dataset.nint || ''});
@@ -33191,19 +33196,27 @@
           const k = b.key, lm = window.cbLastMsg[lmKey(k)] || null;
           b.lm = lm;
           b.el.querySelector('.pin-ico')?.remove();
-          lmPaint(b.el, lm);
+          b.el.querySelector('.arc-ico')?.remove();
+          const isArch = archived.has(k) && k !== 'geral' && nintKey(k) !== '9999';
+          lmPaint(b.el, isArch ? null : lm);
           if (k === 'geral' || nintKey(k) === '9999') fixed.push(b);
-          else if (archived.has(k)) arch.push(b);
+          else if (isArch) {
+            arch.push(b);
+            (isSharedRef(k) || b.el.classList.contains('community-row') ? groups : people).push(b);   /* o contacto fica visível */
+            b.el.querySelector('.contact-right')?.insertAdjacentHTML('beforeend', '<span class="material-icons arc-ico" title="Conversa arquivada">archive</span>');
+          }
           else if (pinned.includes(k)) pins.push(b);
+          else if (isSharedRef(k) || b.el.classList.contains('community-row')) groups.push(b);   /* grupos ficam sempre em Grupos */
           else if (lm) recent.push(b);
-          else if (isSharedRef(k) || b.el.classList.contains('community-row')) groups.push(b);
           else people.push(b);
         });
         fixed.sort((a, b) => (a.key === 'geral' ? 0 : 1) - (b.key === 'geral' ? 0 : 1));
         pins.sort((a, b) => pinned.indexOf(a.key) - pinned.indexOf(b.key));
         recent.sort((a, b) => b.lm.at - a.lm.at);
         const byOrd = (a, b) => Number(a.el.dataset.ord) - Number(b.el.dataset.ord);
-        groups.sort(byOrd); people.sort(byOrd); arch.sort(byOrd);
+        /* Grupos: os com conversa primeiro (o mais recente em cima), depois os outros pela ordem de origem */
+        groups.sort((a, b) => ((b.lm && !archived.has(b.key) && b.lm.at) || 0) - ((a.lm && !archived.has(a.key) && a.lm.at) || 0) || byOrd(a, b));
+        people.sort(byOrd); arch.sort(byOrd);
         pins.forEach(b => {
           const right = b.el.querySelector('.contact-right');
           if (right) right.insertAdjacentHTML('beforeend', '<span class="material-icons pin-ico">push_pin</span>');
@@ -33211,20 +33224,37 @@
         const frag = document.createDocumentFragment();
         const head = (title, n, icon) => { const h = document.createElement('div'); h.className = 'list-sec'; h.innerHTML = `${icon ? `<span class="material-icons">${icon}</span>` : ''}${title}${n ? ` <i>· ${n}</i>` : ''}`; frag.appendChild(h); };
         const put = list => list.forEach(b => b.els.forEach(e => { e.classList.remove('archived-hidden'); frag.appendChild(e); }));
+        /* conversa arquivada: linha leve (sem data-nint, para não se confundir com o contacto) que abre a conversa */
+        const arcItem = b => {
+          const k = b.key, lm = window.cbLastMsg[lmKey(k)] || null;
+          const g = (window.cbGroups || {})[k], u = (window.allUsers || []).find(x => nintKey(x.n_int) === nintKey(k));
+          const shown = b.el.querySelector('.name')?.textContent || k;
+          const openName = g ? g.name : (u ? u.abv_name : shown);
+          const d = document.createElement('div');
+          d.className = 'contact arc-item';
+          d.innerHTML = `${b.el.querySelector('.contact-avatar')?.outerHTML || ''}
+            <div class="contact-info"><div class="name">${escapeHTML(shown)}</div>
+            <div class="nint lm">${lm ? escapeHTML(lm.text) : 'Sem mensagens'}</div></div>
+            <div class="contact-right">${lm ? `<span class="lm-time">${lmTime(lm.at)}</span>` : ''}<span class="material-icons arc-ico">archive</span></div>`;
+          d.querySelector('.status-dot')?.remove();
+          const img = d.querySelector('img[data-photo]');
+          if (img) { img.removeAttribute('src'); mobileLoadPhoto(img, img.dataset.photo); }
+          d.onclick = () => openChat(g ? g.ref : (u ? u.n_int : k), openName);
+          return d;
+        };
         put(fixed);
         if (pins.length) { head('Fixadas', 0, 'push_pin'); put(pins); }
-        if (recent.length) { head('Conversas recentes'); put(recent); }
-        if (groups.length) { head('Grupos', groups.length); put(groups); }
-        if (people.length) { head('Contactos', people.length); put(people); }
+        if (recent.length) { head('Conversas recentes'); put(recent); }   /* só pessoas: os grupos têm secção própria */
         if (arch.length) {
           const row = document.createElement('div');
           row.className = 'archived-row';
           row.innerHTML = `<span class="material-icons">${showArchived ? 'unarchive' : 'archive'}</span>${showArchived ? 'Esconder arquivadas' : `Arquivadas (${arch.length})`}`;
           row.onclick = () => { showArchived = !showArchived; arrangeContactList(listEl); };
           frag.appendChild(row);
-          put(arch);
-          arch.forEach(b => b.els.forEach(e => e.classList.toggle('archived-hidden', !showArchived)));
+          if (showArchived) arch.slice().sort((a, b) => ((b.lm && b.lm.at) || 0) - ((a.lm && a.lm.at) || 0)).forEach(b => frag.appendChild(arcItem(b)));
         }
+        if (groups.length) { head('Grupos', groups.length); put(groups); }
+        if (people.length) { head('Contactos', people.length); put(people); }
         listEl.appendChild(frag);
       }
       /* ---------- editor de comunidade (SQL 106) ---------- */
@@ -37337,7 +37367,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.17 - 2026-12-13 - Chat: lista por seccoes com a ultima mensagem, sem recarregar ao fixar/arquivar; imagem do grupo';
+  window.CB360_BUILD='v23.19 - 2026-12-13 - Chat: grupos sempre na seccao Grupos (com a ultima mensagem, mais recente em cima)';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
