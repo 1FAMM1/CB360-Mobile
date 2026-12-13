@@ -31217,7 +31217,7 @@
       <div id="search-container" class="search-container">
         <div class="search-box">
           <span class="material-icons search-icon">search</span>
-          <input type="text" id="global-search" placeholder="Pesquisar mensagens...">
+          <input type="text" id="global-search" placeholder="Pesquisar contactos e mensagens...">
         </div>
       </div>
       <div id="filter-btn-container" class="filter-btn-container" style="display: none;">
@@ -31767,47 +31767,85 @@
           console.error('Erro setupUnreadBadgesRealtime:', err);
         }
       }
+      /* pesquisa como no WhatsApp: contactos e grupos logo à 1.ª letra (da lista já carregada, sem pedir nada);
+         a partir de 3 letras também as mensagens de todas as conversas (privadas, Chat Geral e os meus grupos) */
+      const srNorm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+      function srReset() {
+        searchInput.value = '';
+        resultsContainer.style.display = 'none';
+        searchBtnContainer.style.display = 'none';
+        resultsList.innerHTML = '';
+        contactList.style.display = 'flex';
+        applyActiveFilterStyle(null);
+      }
+      function srContacts(term) {
+        const t = srNorm(term), seen = new Set(), out = [];
+        contactList.querySelectorAll('.contact[data-nint]').forEach(el => {
+          const k = el.dataset.nint;
+          if (!k || seen.has(k)) return;
+          const name = el.querySelector('.name')?.textContent || '';
+          if (!srNorm(name).includes(t) && !(/^\d+$/.test(t) && nintKey(k).includes(t.replace(/^0+/, '')))) return;
+          seen.add(k);
+          const g = (window.cbGroups || {})[k], u = (window.allUsers || []).find(x => nintKey(x.n_int) === nintKey(k));
+          const openName = k === 'geral' ? 'Chat Geral' : nintKey(k) === '9999' ? 'Central' : g ? g.name : (u ? u.abv_name : name);
+          const d = document.createElement('div');
+          d.className = 'contact';
+          d.innerHTML = `${el.querySelector('.contact-avatar')?.outerHTML || ''}<div class="contact-info"><div class="name">${highlightSearchTerm(name, term)}</div>
+            <div class="nint">${g ? `${(g.members || []).length} membros` : k === 'geral' ? 'Todos os elementos' : nintKey(k) === '9999' ? 'Central de Comunicações' : `ID: ${escapeHTML(k)}`}</div></div>`;
+          d.querySelector('.status-dot')?.remove();
+          const img = d.querySelector('img[data-photo]');
+          if (img) { img.removeAttribute('src'); mobileLoadPhoto(img, img.dataset.photo); }
+          d.onclick = () => { srReset(); openChat(g ? g.ref : (u ? u.n_int : k), openName); };
+          out.push(d);
+        });
+        return out;
+      }
+      const srHead = txt => { const h = document.createElement('div'); h.className = 'list-sec'; h.textContent = txt; return h; };
       searchInput.addEventListener('input', async (e) => {
         const term = e.target.value.trim();
         clearTimeout(searchTimeout);
         applyActiveFilterStyle(null);
-        if (term.length >= 3) {
-          contactList.style.display = 'none';
-          resultsContainer.style.display = 'block';
-          searchBtnContainer.style.display = 'block';
-          resultsList.innerHTML = '<div style="padding:20px; text-align:center; opacity:0.6; color: var(--txt-2);">A pesquisar...</div>';
-          searchTimeout = setTimeout(async () => {
-            const {
-              data,
-              error
-            } = await supabaseClient
-              .from('chat_messages')
-              .select('*')
-              .eq('corp_oper_nr', corp)
-              .or(`n_int.eq.${MyNint},recipient_nint.eq.${MyNint}`)
-              .ilike('message', `%${term}%`)
-              .order('created_at', {
-                ascending: false
-              })
-              .limit(150);
-            if (error) {
-              console.error("Erro na busca:", error);
-              resultsList.innerHTML = '<div style="padding:20px; color:red;">Erro ao pesquisar.</div>';
-              return;
-            }
-            renderSearchResults(data, term);
-          }, 300);
-        } else if (term.length > 0) {
-          contactList.style.display = 'none';
-          resultsContainer.style.display = 'block';
-          searchBtnContainer.style.display = 'block';
-          resultsList.innerHTML = '<div style="padding:20px; text-align:center; opacity:0.5;">Digite pelo menos 3 caracteres...</div>';
-        } else {
+        if (!term) {
           contactList.style.display = 'flex';
           resultsContainer.style.display = 'none';
           searchBtnContainer.style.display = 'none';
           resultsList.innerHTML = '';
+          return;
         }
+        contactList.style.display = 'none';
+        resultsContainer.style.display = 'block';
+        searchBtnContainer.style.display = 'block';
+        resultsList.innerHTML = '';
+        const people = srContacts(term);
+        if (people.length) { resultsList.appendChild(srHead('Contactos e grupos')); people.forEach(d => resultsList.appendChild(d)); }
+        const msgsBox = document.createElement('div');
+        resultsList.appendChild(srHead('Mensagens'));
+        resultsList.appendChild(msgsBox);
+        if (term.length < 3) {
+          msgsBox.innerHTML = '<div style="padding:14px 20px; opacity:0.5;">Escreva pelo menos 3 letras para procurar nas mensagens.</div>';
+          return;
+        }
+        msgsBox.innerHTML = '<div style="padding:14px 20px; opacity:0.6;">A pesquisar…</div>';
+        searchTimeout = setTimeout(async () => {
+          const shared = ['geral'].concat(Object.keys(window.cbGroups || {})).map(r => `"${r}"`).join(',');
+          const like = term.replace(/[%_\\]/g, m => '\\' + m);
+          const {data, error} = await supabaseClient
+            .from('chat_messages')
+            .select('*')
+            .eq('corp_oper_nr', corp)
+            .or(`n_int.eq.${MyNint},recipient_nint.eq.${MyNint},recipient_nint.in.(${shared})`)
+            .is('deleted_at', null)
+            .ilike('message', `%${like}%`)
+            .order('created_at', {ascending: false})
+            .limit(150);
+          if (searchInput.value.trim() !== term) return;   /* entretanto escreveu mais */
+          if (error) {
+            console.error("Erro na busca:", error);
+            msgsBox.innerHTML = '<div style="padding:20px; color:red;">Erro ao pesquisar.</div>';
+            return;
+          }
+          renderSearchResults(data, term, msgsBox);
+        }, 300);
       });
       function highlightSearchTerm(text, term) {
         const safeText = escapeHTML(text || '');
@@ -31819,10 +31857,10 @@
           '<mark style="background:#ffeb3b; padding:2px 4px; border-radius:3px;">$1</mark>'
         );
       }
-      function renderSearchResults(messages, searchTerm) {
-        resultsList.innerHTML = '';
+      function renderSearchResults(messages, searchTerm, target = resultsList) {
+        target.innerHTML = '';
         if (!messages || messages.length === 0) {
-          resultsList.innerHTML = '<div style="padding: 20px; text-align:center; opacity:0.5;">Nenhuma mensagem encontrada.</div>';
+          target.innerHTML = '<div style="padding: 20px; text-align:center; opacity:0.5;">Nenhuma mensagem encontrada.</div>';
           return;
         }
         messages.forEach(msg => {
@@ -31876,7 +31914,7 @@
             }
             setTimeout(() => scrollToMessage(msg.id), 350);
           };
-          resultsList.appendChild(div);
+          target.appendChild(div);
         });
       }
       /* ==================== FILTROS DE PESQUISA (Não Lidas / Fotos / etc.) ==================== */
@@ -33106,9 +33144,8 @@
         document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn) menu.hidden = true; });
       }
       /* ===================== LISTA POR SECÇÕES =====================
-         Chat Geral e Central no topo; depois Fixadas, Conversas recentes com pessoas (a mais recente primeiro, com a última mensagem),
-         Grupos (sempre aqui, os com conversa mais recente em cima),
-         Contactos sem conversa. Arquivar esconde só a CONVERSA: o contacto/grupo continua em Contactos/Grupos
+         Chat Geral e Central no topo; depois Fixadas, Grupos (sempre aqui, os com conversa mais recente em cima),
+         Conversas recentes com pessoas (a mais recente primeiro, com a última mensagem), Arquivadas e Contactos sem conversa. Arquivar esconde só a CONVERSA: o contacto/grupo continua em Contactos/Grupos
          (sem a última mensagem) e a conversa fica em "Arquivadas", que abre e fecha. Só move as linhas: nada volta a ser pedido. */
       window.cbLastMsg = {};   /* conversa -> {id, at, text} */
       const lmKey = ref => isSharedRef(String(ref)) ? String(ref) : nintKey(ref);
@@ -33244,6 +33281,7 @@
         };
         put(fixed);
         if (pins.length) { head('Fixadas', 0, 'push_pin'); put(pins); }
+        if (groups.length) { head('Grupos', groups.length); put(groups); }   /* grupos antes das conversas recentes */
         if (recent.length) { head('Conversas recentes'); put(recent); }   /* só pessoas: os grupos têm secção própria */
         if (arch.length) {
           const row = document.createElement('div');
@@ -33253,7 +33291,6 @@
           frag.appendChild(row);
           if (showArchived) arch.slice().sort((a, b) => ((b.lm && b.lm.at) || 0) - ((a.lm && a.lm.at) || 0)).forEach(b => frag.appendChild(arcItem(b)));
         }
-        if (groups.length) { head('Grupos', groups.length); put(groups); }
         if (people.length) { head('Contactos', people.length); put(people); }
         listEl.appendChild(frag);
       }
@@ -37367,7 +37404,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.19 - 2026-12-13 - Chat: grupos sempre na seccao Grupos (com a ultima mensagem, mais recente em cima)';
+  window.CB360_BUILD='v23.21 - 2026-12-13 - Chat: pesquisa de contactos e grupos pelo nome e mensagens de todas as conversas';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
