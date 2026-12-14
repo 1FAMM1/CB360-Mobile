@@ -17558,12 +17558,14 @@
       .da-temp {font-size: 52px; font-weight: 800; line-height: 1; letter-spacing: -1px;}
       .da-info {font-size: 12.5px; color: var(--txt-2); line-height: 1.55; min-width: 0;}
       .da-info b {color: var(--txt-1); font-weight: 600;}
-      .da-tiles {display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px;}
-      .da-tile {background: var(--surface-2); border-radius: var(--r-sm); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0;}
-      .da-tile .k {display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; color: var(--txt-3); text-transform: uppercase; letter-spacing: .8px;}
-      .da-tile .k .material-icons {font-size: 15px; color: var(--red-icon);}
-      .da-tile .v {font-size: 21px; font-weight: 800;}
-      .da-tile .s {font-size: 11.5px; color: var(--txt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      .da-tiles {display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px;}
+      .da-tile {background: var(--surface-2); border-radius: var(--r-sm); padding: 9px 9px; display: flex; flex-direction: column; gap: 3px; min-width: 0;}
+      .da-tile .k {display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: var(--txt-3); text-transform: uppercase; letter-spacing: .6px; white-space: nowrap;}
+      .da-tile .k .material-icons {font-size: 14px; color: var(--red-icon);}
+      .da-tile .v {font-size: 17.5px; font-weight: 800; white-space: nowrap;}
+      .da-tile .v small {font-size: 12px; font-weight: 700; margin-left: 1px;}
+      .da-tile .s {font-size: 11px; color: var(--txt-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+      @media (max-width: 339px) {.da-tiles {grid-template-columns: 1fr 1fr;} .da-tile:last-child {grid-column: 1 / -1;}}
       .da-pir {display: flex; flex-direction: column; align-items: center; color: var(--txt-1);}
       .da-pir svg {max-width: 100%;}
       .da-level {font-size: 17px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; margin-top: 2px;}
@@ -17591,6 +17593,14 @@
       .da-sky .da-tile .k, .da-sky .da-tile .s {color: rgba(255,255,255,.88);}
       .da-sky .da-tile .k .material-icons {color: #fff;}
       .da-sky .da-icon svg {filter: drop-shadow(0 2px 4px rgba(0,0,0,.18));}
+      /* modo claro com céu claro (dia, nascer, fim de tarde): texto azul-noite em vez de branco */
+      .da-sky.da-sky-bright {color: #0f2742; text-shadow: none;}
+      .da-sky.da-sky-bright .da-title, .da-sky.da-sky-bright .da-title .material-icons, .da-sky.da-sky-bright .da-info, .da-sky.da-sky-bright .da-info b,
+      .da-sky.da-sky-bright .da-tile .k .material-icons {color: #0f2742;}
+      .da-sky.da-sky-bright .da-info {color: #1d3a5c;}
+      .da-sky.da-sky-bright .da-sep {background: rgba(15,39,66,.22);}
+      .da-sky.da-sky-bright .da-tile {background: rgba(255,255,255,.42); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);}
+      .da-sky.da-sky-bright .da-tile .k, .da-sky.da-sky-bright .da-tile .s {color: #1d3a5c;}
       .da-updated {font-size: 11px; color: var(--txt-3); text-align: center; margin-top: -4px;}
     </style>
   </head>
@@ -17613,7 +17623,8 @@
         </div>
         <div class="da-tiles">
           <div class="da-tile"><div class="k"><span class="material-icons">air</span>Vento</div><div class="v" id="daWind">--</div><div class="s" id="daWindSub">&nbsp;</div></div>
-          <div class="da-tile"><div class="k"><span class="material-icons">water_drop</span>Precipitação</div><div class="v" id="daRain">--</div><div class="s" id="daRainSub">&nbsp;</div></div>
+          <div class="da-tile"><div class="k"><span class="material-icons">umbrella</span>Chuva</div><div class="v" id="daRain">--</div><div class="s" id="daRainSub">&nbsp;</div></div>
+          <div class="da-tile"><div class="k"><span class="material-icons">water_drop</span>Humidade</div><div class="v" id="daHum">--</div><div class="s" id="daHumSub">&nbsp;</div></div>
         </div>
       </div>
       <div class="da-box">
@@ -17737,8 +17748,8 @@
         if (!num(LOC.lat) || !num(LOC.lng)) return;   /* ainda sem localização (vem da corporação ou do concelho do IPMA) */
         try {
           const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LOC.lat + '&longitude=' + LOC.lng +
-            '&current=temperature_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
-            '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset&timezone=Europe%2FLisbon&forecast_days=1';
+            '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
+            '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_min,sunrise,sunset&timezone=Europe%2FLisbon&forecast_days=1';
           const r = await fetch(url, {cache: 'no-store'});
           if (!r.ok) throw new Error('HTTP ' + r.status);
           const d = await r.json(), c = d.current || {}, day = d.daily || {};
@@ -17747,10 +17758,13 @@
           setText('daResumo', weatherDescription(c.weather_code));
           setText('daMinMax', `Mín. ${fmt(day.temperature_2m_min?.[0])}° | Máx. ${fmt(day.temperature_2m_max?.[0])}°`);
           setText('daSens', `Sensação térmica: ${fmt(c.apparent_temperature)}°`);
-          setText('daWind', `${fmt(c.wind_speed_10m)} km/h`);
-          setText('daWindSub', [windDirection(c.wind_direction_10m), num(c.wind_gusts_10m) ? `rajadas ${fmt(c.wind_gusts_10m)} km/h` : ''].filter(Boolean).join(' · ') || ' ');
-          setText('daRain', `${fmt(c.precipitation, 1)} mm`);
-          setText('daRainSub', num(day.precipitation_sum?.[0]) ? `Hoje: ${fmt(day.precipitation_sum[0], 1)} mm` : ' ');
+          const unit = (id, v, u) => { const el = document.getElementById(id); if (el) el.innerHTML = `${v}<small>${u}</small>`; };   /* v vem do fmt: só números */
+          unit('daWind', fmt(c.wind_speed_10m), 'km/h');
+          setText('daWindSub', [windDirection(c.wind_direction_10m), num(c.wind_gusts_10m) ? `raj. ${fmt(c.wind_gusts_10m)}` : ''].filter(Boolean).join(' · ') || ' ');
+          unit('daRain', fmt(c.precipitation, 1), 'mm');
+          setText('daRainSub', num(day.precipitation_sum?.[0]) ? `Hoje ${fmt(day.precipitation_sum[0], 1)} mm` : 'Hoje 0 mm');
+          unit('daHum', fmt(c.relative_humidity_2m), '%');
+          setText('daHumSub', num(day.relative_humidity_2m_min?.[0]) ? `Mín. ${fmt(day.relative_humidity_2m_min[0])}%` : ' ');
           if (day.sunrise?.[0] && day.sunset?.[0]) { SUN.rise = new Date(day.sunrise[0]); SUN.set = new Date(day.sunset[0]); paintSky(); }
           updated.meteo = new Date(); showUpdated();
         } catch (err) {
@@ -17779,8 +17793,13 @@
         while (i < pts.length - 2 && m >= pts[i + 1][0]) i++;
         const [t0, c0] = pts[i], [t1, c1] = pts[i + 1];
         const t = t1 > t0 ? Math.max(0, Math.min(1, (m - t0) / (t1 - t0))) : 0;
-        card.style.setProperty('--sky1', mixHex(c0[0], c1[0], t));
-        card.style.setProperty('--sky2', mixHex(c0[1], c1[1], t));
+        const s1 = mixHex(c0[0], c1[0], t), s2 = mixHex(c0[1], c1[1], t);
+        card.style.setProperty('--sky1', s1);
+        card.style.setProperty('--sky2', s2);
+        /* modo claro: se o céu está claro, o texto branco não se lê, passa a azul-noite (modo escuro fica branco) */
+        const lum = h => { const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+        const dark = document.documentElement.classList.contains('dark-mode') || document.body.classList.contains('dark-mode');
+        card.classList.toggle('da-sky-bright', !dark && (lum(s1) + lum(s2)) / 2 > .3);
       }
       /* ======================= PERIGO DE INCÊNDIO RURAL (IPMA) ======================= */
       function gauge(level, w) {
@@ -38141,7 +38160,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.29 - 2026-12-13 - Chat: editor de foto passa a abrir por cima do ecra de envio';
+  window.CB360_BUILD='v23.30 - 2026-12-14 - Analise de Perigo: humidade (3 quadrados) e texto escuro no ceu claro em modo claro';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
