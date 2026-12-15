@@ -17678,6 +17678,12 @@
         const t = [updated.meteo, updated.pir, updated.epe].filter(Boolean).sort((a, b) => b - a)[0];
         setText('daUpdated', t ? `Atualizado às ${hhmm(t)} · IPMA e Open-Meteo` : '');
       }
+      /* últimos dados guardados no telemóvel (por corporação): a página abre logo com tudo e depois atualiza em silêncio */
+      const CACHE_MAX = 12 * 3600 * 1000;
+      const cacheKey = () => 'cb360_da_' + (getCorp() || '');
+      function cacheRead() { try { return JSON.parse(localStorage.getItem(cacheKey()) || '{}') || {}; } catch (e) { return {}; } }
+      function cacheSave(k, v) { try { const c = cacheRead(); c[k] = {at: Date.now(), v}; localStorage.setItem(cacheKey(), JSON.stringify(c)); } catch (e) {} }
+      const saveLoc = () => cacheSave('loc', {...LOC});
       /* ======================= CORPORATION LOADING ======================= */
       async function loadCorpInfo() {
         const logoEl = document.getElementById("corpLogo");
@@ -17698,6 +17704,7 @@
           LOC.city = c.corp_localitie || titleCase(c.corp_council);
           if (num(c.default_lat) && num(c.default_lng)) { LOC.lat = Number(c.default_lat); LOC.lng = Number(c.default_lng); }
           if (LOC.city) setText('daMeteoTitle', `METEOROLOGIA · ${LOC.city.toUpperCase()}`);
+          saveLoc();
         } catch (err) {
           console.error('[Análise de Perigo] Corporação:', err);
         }
@@ -17752,7 +17759,17 @@
             '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_min,sunrise,sunset&timezone=Europe%2FLisbon&forecast_days=1';
           const r = await fetch(url, {cache: 'no-store'});
           if (!r.ok) throw new Error('HTTP ' + r.status);
-          const d = await r.json(), c = d.current || {}, day = d.daily || {};
+          const d = await r.json();
+          renderMeteo(d);
+          updated.meteo = new Date(); showUpdated();
+          cacheSave('meteo', d);
+        } catch (err) {
+          console.error('[Análise de Perigo] Meteorologia:', err);
+          if (!updated.meteo) setText('daResumo', 'Sem dados meteorológicos de momento.');
+        }
+      }
+      function renderMeteo(d) {
+          const c = d.current || {}, day = d.daily || {};
           document.getElementById('daIcon').innerHTML = weatherIcon(c.weather_code, c.is_day);
           setText('daTemp', fmt(c.temperature_2m, 0) + '°');
           setText('daResumo', weatherDescription(c.weather_code));
@@ -17766,11 +17783,6 @@
           unit('daHum', fmt(c.relative_humidity_2m), '%');
           setText('daHumSub', num(day.relative_humidity_2m_min?.[0]) ? `Mín. ${fmt(day.relative_humidity_2m_min[0])}%` : ' ');
           if (day.sunrise?.[0] && day.sunset?.[0]) { SUN.rise = new Date(day.sunrise[0]); SUN.set = new Date(day.sunset[0]); paintSky(); }
-          updated.meteo = new Date(); showUpdated();
-        } catch (err) {
-          console.error('[Análise de Perigo] Meteorologia:', err);
-          if (!updated.meteo) setText('daResumo', 'Sem dados meteorológicos de momento.');
-        }
       }
       /* céu do cartão: cores (topo, fundo) em pontos do dia, à volta do nascer e do pôr do sol; entre pontos mistura-se aos poucos */
       const SUN = {rise: null, set: null};
@@ -17831,16 +17843,21 @@
                                            body: JSON.stringify({council: LOC.council, district: LOC.district})});
           const d = await r.json().catch(() => ({}));
           if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
-          if (!num(LOC.lat) && num(d.lat) && num(d.lng)) { LOC.lat = +Number(d.lat).toFixed(4); LOC.lng = +Number(d.lng).toFixed(4); loadMeteo(); }
-          setText('daPirTitle', `PERIGO DE INCÊNDIO RURAL · ${String(d.council || LOC.council).toUpperCase()}`);
-          box.innerHTML = gauge(d.level, 210) +
-            (num(d.level) ? `<div class="da-level" style="color:${LEVEL_TEXT[d.level]}">${escapeHtml(d.levelName)}</div>` : '<div class="da-level">Sem previsão</div>') +
-            '<div class="da-sub">Hoje · fonte IPMA</div>';
+          if (!num(LOC.lat) && num(d.lat) && num(d.lng)) { LOC.lat = +Number(d.lat).toFixed(4); LOC.lng = +Number(d.lng).toFixed(4); saveLoc(); loadMeteo(); }
+          renderRisk(d);
           updated.pir = new Date(); showUpdated();
+          cacheSave('pir', d);
         } catch (err) {
           console.error('[Análise de Perigo] PIR:', err);
           if (!updated.pir) box.innerHTML = `<div class="da-note">${escapeHtml(err.message || 'Sem dados do IPMA de momento.')}</div>`;
         }
+      }
+      function renderRisk(d) {
+          const box = document.getElementById('daPir');
+          setText('daPirTitle', `PERIGO DE INCÊNDIO RURAL · ${String(d.council || LOC.council).toUpperCase()}`);
+          box.innerHTML = gauge(d.level, 210) +
+            (num(d.level) ? `<div class="da-level" style="color:${LEVEL_TEXT[d.level]}">${escapeHtml(d.levelName)}</div>` : '<div class="da-level">Sem previsão</div>') +
+            '<div class="da-sub">Hoje · fonte IPMA</div>';
       }
       /* ======================= ESTADOS DE PRONTIDÃO ESPECIAL (epe_status) ======================= */
       async function loadEPE() {
@@ -17850,6 +17867,15 @@
           const r = await fetch(`${SUPABASE_URL}/rest/v1/epe_status?select=epe_type,epe&corp_oper_nr=eq.${encodeURIComponent(corp)}`, {headers: getSupabaseHeaders()});
           if (!r.ok) throw new Error('HTTP ' + r.status);
           const rows = await r.json();
+          renderEpe(rows);
+          updated.epe = new Date(); showUpdated();
+          cacheSave('epe', rows);
+        } catch (err) {
+          console.error('[Análise de Perigo] EPE:', err);
+          if (!updated.epe) document.getElementById('daEpe').innerHTML = '<div class="da-note" style="grid-column: 1 / -1;">Não foi possível carregar os estados de alerta.</div>';
+        }
+      }
+      function renderEpe(rows) {
           const list = EPE_TYPES.map((t, i) => {
             const row = rows.find(x => x.epe_type === t.type);
             const value = row ? String(row.epe || '').trim() : '';
@@ -17858,11 +17884,6 @@
           }).sort((a, b) => (b.alert - a.alert) || (a.i - b.i));   /* fora do normal primeiro */
           document.getElementById('daEpe').innerHTML = list.map(e =>
             `<div class="da-epe-item${e.alert ? ' alert' : ''}"><div class="da-epe-name">${escapeHtml(e.name)}</div><div class="da-epe-val ${e.cls}">${escapeHtml(e.value)}</div></div>`).join('');
-          updated.epe = new Date(); showUpdated();
-        } catch (err) {
-          console.error('[Análise de Perigo] EPE:', err);
-          if (!updated.epe) document.getElementById('daEpe').innerHTML = '<div class="da-note" style="grid-column: 1 / -1;">Não foi possível carregar os estados de alerta.</div>';
-        }
       }
       /* ============================== INIT =============================== */
       document.addEventListener('DOMContentLoaded', async function() {
@@ -17871,10 +17892,31 @@
         if (fy) fy.textContent = new Date().getFullYear();
         paintSky();
         setInterval(paintSky, 60000);
+        /* 1) mostra logo os últimos dados guardados (todos de uma vez) */
+        const cached = cacheRead(), fresh = k => cached[k] && cached[k].v && Date.now() - cached[k].at < CACHE_MAX;
+        if (cached.loc && cached.loc.v) {
+          Object.assign(LOC, cached.loc.v);
+          if (LOC.city) setText('daMeteoTitle', `METEOROLOGIA · ${String(LOC.city).toUpperCase()}`);
+        }
+        try {
+          if (fresh('meteo')) { renderMeteo(cached.meteo.v); updated.meteo = new Date(cached.meteo.at); }
+          if (fresh('pir') && new Date(cached.pir.at).toDateString() === new Date().toDateString()) { renderRisk(cached.pir.v); updated.pir = new Date(cached.pir.at); }
+          if (fresh('epe')) { renderEpe(cached.epe.v); updated.epe = new Date(cached.epe.at); }
+        } catch (e) { console.warn('[Análise de Perigo] Dados guardados:', e); }
+        showUpdated();
+        /* 2) atualiza tudo em paralelo; com a localização já guardada, a meteorologia e o IPMA não esperam pela corporação */
         loadEPE();
-        await loadCorpInfo();
-        loadMeteo();
-        loadRisk();
+        const corpInfo = loadCorpInfo();
+        const where = () => [LOC.council, LOC.district, LOC.lat, LOC.lng].join('|');
+        if (LOC.council || num(LOC.lat)) {
+          const before = where();
+          loadMeteo(); loadRisk();
+          await corpInfo;
+          if (where() !== before) { loadMeteo(); loadRisk(); }   /* a corporação mudou de concelho ou de coordenadas */
+        } else {
+          await corpInfo;
+          loadMeteo(); loadRisk();
+        }
         setInterval(() => { if (!document.hidden) loadEPE(); }, 15000);
         setInterval(() => { if (!document.hidden) { loadMeteo(); loadRisk(); } }, 15 * 60 * 1000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadEPE(); loadMeteo(); loadRisk(); } });
@@ -38160,7 +38202,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.30 - 2026-12-14 - Analise de Perigo: humidade (3 quadrados) e texto escuro no ceu claro em modo claro';
+  window.CB360_BUILD='v23.31 - 2026-12-15 - Analise de Perigo: abre logo com os ultimos dados guardados e atualiza tudo em paralelo';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
