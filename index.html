@@ -4671,6 +4671,8 @@
       .fs-cal-day.cal-holiday-opt {background: #d6ecff; color: #0b4f8a; font-weight: 700;}
       :where(.dark-mode) .fs-cal-day.cal-holiday {background: rgba(247, 198, 199, 0.28); color: #ffb3b3;}
       :where(.dark-mode) .fs-cal-day.cal-holiday-opt {background: rgba(214, 236, 255, 0.20); color: #9fd0ff;}
+          .element-info .element-func {display: inline-block; align-self: flex-start; margin-top: 2px; font-size: 10.5px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;
+                                   color: var(--red-icon, #b71c1c); background: color-mix(in srgb, var(--red-icon, #b71c1c) 12%, transparent); padding: 1px 7px; border-radius: 8px;}
     </style>
     <style>
       @view-transition {navigation: auto;}    
@@ -5019,6 +5021,22 @@
           return JSON.parse(atob(b64 + '==='.slice((b64.length + 3) % 4))).account_type === 'central';
         } catch (e) { return false; }
       })();
+      /* Quadro de Comando (reg_elems.type_quad = 'QCOM'): não faz piquetes; ao escolher o mês vê o calendário
+         e, em cada dia, o piquete (PN), as ECIN de noite (EN, ET) e os profissionais de turno N */
+      let qcomPromise = null;
+      function isQcom() {
+        if (IS_CENTRAL) return Promise.resolve(false);
+        if (!qcomPromise) qcomPromise = (async () => {
+          try {
+            const n = String(getNInt() || sessionStorage.getItem('currentNInt') || '').trim().replace(/^0+(?=\d)/, ''), corp = getCorp();
+            if (!n || !corp) return false;
+            const r = await fetch(`${SUPABASE_URL}/rest/v1/reg_elems?select=type_quad&corp_oper_nr=eq.${encodeURIComponent(corp)}&n_int=in.(${[...new Set([n, n.padStart(3, '0')])].join(',')})&limit=1`, {headers: getSupabaseHeaders()});
+            const rows = r.ok ? await r.json() : [];
+            return String(rows?.[0]?.type_quad || '').toUpperCase() === 'QCOM';
+          } catch (e) { return false; }
+        })();
+        return qcomPromise;
+      }
       function getSupabaseHeaders(options = {}) {
         const corp  = getCorp();
         const nint  = getNInt();
@@ -5442,8 +5460,11 @@
         `;      
         card.addEventListener('click', async () => {
           openServiceModal(`${info.tipo} - ${dateText}`, null);
-          const elements = await applyPlanTags(await fetchServiceElements(service.day, service.month, service.value, year), service.day, service.month, year);
-          openServiceModal(`${info.tipo} - ${dateText}`, elements);
+          const [vol, prof] = await Promise.all([
+            fetchServiceElements(service.day, service.month, service.value, year).then(l => applyPlanTags(l, service.day, service.month, year)),
+            fetchProfElements(service.day, service.month, year, [service.value])
+          ]);
+          openServiceModal(`${info.tipo} - ${dateText}`, [...prof, ...vol]);
         });      
         setTimeout(() => {
           card.style.transition = 'all 0.18s ease';
@@ -5507,6 +5528,107 @@
         }
         return elements;
       }
+      /* ===================== PROFISSIONAIS DE SERVIÇO ====================
+         No Piquete (PN) mostra também os profissionais de turno N (só com a Escala Profissional do mês validada).
+         Nas ECIN (ED, EN, ET) não aparecem.
+         Os outros turnos (D, HR, DP…) não aparecem. A cor vem da Configuração de Turnos do Online (reg_employee_shift_types). */
+      const PROF_NIGHT_VALUES = ["PN"], PROF_SHIFTS = ["N"];
+      const PROF_COLORS = {D: {bg: 'linear-gradient(135deg, #ffd54f, #ffa726)', text: '#444'}, N: {bg: 'linear-gradient(135deg, #3949ab, #1a237e)', text: '#fff'}};
+      /* função de cada profissional (por baixo da patente): OPTEL / EIP pela marcação da escala;
+         senão o grupo da equipa da Configuração de Turnos (reg_employee_groups); sem ela, os prefixos de origem */
+      const PROF_GROUP_TITLE = {INEM: 'INEM', TDNU: 'GERAL', OPC: 'OPTEL', EIP1: 'EIP', EIP2: 'EIP'};
+      let profGroupsPromise = null;
+      function loadProfGroups() {
+        if (!profGroupsPromise) profGroupsPromise = (async () => {
+          let out = [{title: 'INEM', prefixes: ['EQ']}, {title: 'GERAL', prefixes: ['TDNU']}, {title: 'OPTEL', prefixes: ['OPC']}, {title: 'EIP', prefixes: ['EIP']}];
+          try {
+            const r = await fetch(`${SUPABASE_URL}/rest/v1/reg_employee_groups?select=code,title,team_prefixes&corp_oper_nr=eq.${encodeURIComponent(getCorp())}&active=eq.true&order=sort_order.asc`, {headers: getSupabaseHeaders()});
+            const rows = r.ok ? await r.json() : [];
+            if (Array.isArray(rows) && rows.length) out = rows.map(x => ({
+              title: PROF_GROUP_TITLE[String(x.code || '').toUpperCase()] || String(x.title || x.code || '').toUpperCase(),
+              prefixes: (x.team_prefixes || []).map(p => String(p).toUpperCase().replace(/[\s_-]/g, '')).filter(p => p && !p.startsWith('#'))
+            }));
+          } catch (err) { console.warn('[CB360] Grupos das equipas (profissionais):', err); }
+          return out;
+        })();
+        return profGroupsPromise;
+      }
+      function profFunction(row, groups) {
+        const f = [];
+        if (row.is_optel === true) f.push('OPTEL');
+        if (row.is_eip === true) f.push('EIP');
+        if (f.length) return f.join(' · ');
+        const t = String(row.team || '').toUpperCase().replace(/[\s_-]/g, '');
+        let best = '', len = 0;
+        groups.forEach(g => g.prefixes.forEach(p => { if (t.startsWith(p) && p.length > len) { best = g.title; len = p.length; } }));
+        return best;
+      }
+      let profShiftsPromise = null;
+      function loadProfShiftCodes() {
+        if (!profShiftsPromise) profShiftsPromise = (async () => {
+          const out = {day: ["D", "M", "HA", "HR"], night: ["N"], cfg: {}};
+          try {
+            const r = await fetch(`${SUPABASE_URL}/rest/v1/reg_employee_shift_types?corp_oper_nr=eq.${encodeURIComponent(getCorp())}&active=eq.true&select=code,category,bg_color,text_color`, {headers: getSupabaseHeaders()});
+            const rows = r.ok ? await r.json() : [];
+            const day = [], night = [];
+            (Array.isArray(rows) ? rows : []).forEach(x => {
+              const code = String(x.code || '').trim().toUpperCase(), cat = String(x.category || '').toLowerCase();
+              if (!code) return;
+              out.cfg[code] = x;
+              if (cat === 'night') night.push(code); else if (cat === 'day' || cat === 'work') day.push(code);
+            });
+            if (day.length || night.length) { out.day = day; out.night = night; }
+          } catch (err) { console.warn('[CB360] Configuração de turnos (profissionais):', err); }
+          return out;
+        })();
+        return profShiftsPromise;
+      }
+      async function fetchProfElements(day, month, year, values) {
+        try {
+          const corp = getCorp();
+          const v = (values || []).map(x => String(x || '').toUpperCase());
+          if (!corp || !v.some(x => PROF_NIGHT_VALUES.includes(x))) return [];
+          const [stRes, codes, groups] = await Promise.all([
+            fetch(`${SUPABASE_URL}/rest/v1/reg_employee_scales_status?select=is_validated&corp_oper_nr=eq.${encodeURIComponent(corp)}&month=eq.${month}&year=eq.${year}&limit=1`, {headers: getSupabaseHeaders()}),
+            loadProfShiftCodes(),
+            loadProfGroups()
+          ]);
+          const st = stRes.ok ? await stRes.json() : [];
+          if (!(Array.isArray(st) && st[0] && st[0].is_validated === true)) return [];   /* escala profissional do mês ainda não validada */
+          const shifts = PROF_SHIFTS;
+          const r = await fetch(`${SUPABASE_URL}/rest/v1/reg_employee_shifts?select=n_int,shift,team,is_optel,is_eip&corp_oper_nr=eq.${encodeURIComponent(corp)}&day=eq.${day}&month=eq.${month}&year=eq.${year}&shift=in.(${shifts.map(encodeURIComponent).join(',')})`, {headers: getSupabaseHeaders()});
+          const rows = r.ok ? await r.json() : [];
+          if (!Array.isArray(rows) || !rows.length) return [];
+          const norm = n => String(n ?? '').trim().replace(/^0+(?=\d)/, '');
+          const shiftBy = {}, rowBy = {};
+          rows.forEach(x => { const n = norm(x.n_int); if (n && !shiftBy[n]) { shiftBy[n] = String(x.shift || '').trim().toUpperCase(); rowBy[n] = x; } });
+          /* sem equipa na linha da escala: a do cadastro (reg_employees) */
+          const noTeam = Object.keys(rowBy).filter(n => !rowBy[n].team);
+          if (noTeam.length) {
+            try {
+              const tr = await fetch(`${SUPABASE_URL}/rest/v1/reg_employees?select=n_int,team&corp_oper_nr=eq.${encodeURIComponent(corp)}&n_int=in.(${noTeam.join(',')})`, {headers: getSupabaseHeaders()});
+              if (tr.ok) (await tr.json()).forEach(t => { const n = norm(t.n_int); if (rowBy[n] && !rowBy[n].team) rowBy[n].team = t.team; });
+            } catch (err) { console.warn('[CB360] Equipas (profissionais):', err); }
+          }
+          const padded = Object.keys(shiftBy).map(n => n.padStart(3, '0'));
+          const er = await fetch(`${SUPABASE_URL}/rest/v1/reg_elems?select=n_int,full_name,abv_name,patent,photo_url&n_int=in.(${padded.join(',')})&corp_oper_nr=eq.${encodeURIComponent(corp)}`, {headers: getSupabaseHeaders()});
+          const elems = er.ok ? await er.json() : [];
+          if (!Array.isArray(elems)) return [];
+          elems.forEach(e => {
+            const code = shiftBy[norm(e.n_int)] || '', c = codes.cfg[code];
+            e.serviceValue = code;
+            e.isProf = true;
+            e.func = profFunction(rowBy[norm(e.n_int)] || {}, groups);
+            e.badge = c && c.bg_color ? {bg: c.bg_color, text: c.text_color || '#000'} : PROF_COLORS[codes.night.includes(code) ? 'N' : 'D'];
+          });
+          const order = ["Chefe", "Subchefe", "Bombeiro(a) 1ª", "Bombeiro(a) 2ª", "Bombeiro(a) 3ª", "Estagiário(a)", "Bº Especialista"];
+          const rank = p => { const i = order.indexOf(p); return i === -1 ? 999 : i; };
+          return elems.sort((a, b) => rank(a.patent) - rank(b.patent) || parseInt(a.n_int, 10) - parseInt(b.n_int, 10));
+        } catch (err) {
+          console.warn('[CB360] Profissionais de serviço:', err);
+          return [];
+        }
+      }
       async function fetchServiceElements(day, month, value, year = new Date().getFullYear()) {
         try {
           const corpOperNr = localStorage.getItem("currentCorpOperNr");
@@ -5565,6 +5687,8 @@
                            {title: 'SBA', values: ['SB'], icon: 'health_and_safety', color: '#00897b'},
                            {title: 'OPAT', values: ['OP'], icon: 'engineering', color: '#ef6c00'}];
       const modalGroupOther = {title: 'OUTROS', values: [], icon: 'groups', color: '#757575'};
+      const modalGroupProf = {title: 'PROFISSIONAIS', values: [], icon: 'badge', color: '#b71c1c'};
+      const modalGroupOf = e => e.isProf ? 'PROFISSIONAIS' : groupTitleOfValue(e.serviceValue);
       function groupTitleOfValue(v) {
         const g = modalGroups.find(g => g.values.includes(String(v || '').toUpperCase()));
         return g ? g.title : 'OUTROS';
@@ -5583,6 +5707,12 @@
           <span class="element-name">${e.n_int ? e.n_int + ' - ' : ''}${e.abv_name || e.full_name || 'N/D'}${e.planTag ? `<span class="plan-tag tag-${e.planTag}">${e.planTag}</span>` : ''}</span>
           <span>${e.patent || 'N/D'}</span>
         `;
+        if (e.func) {   /* profissionais: a função (INEM, OPTEL…) por baixo da patente */
+          const fn = document.createElement('span');
+          fn.className = 'element-func';
+          fn.textContent = e.func;
+          info.appendChild(fn);
+        }
         const patenteImg = document.createElement('img');
         patenteImg.src = patenteLogos[e.patent] || '';
         patenteImg.alt = e.patent || '';
@@ -5596,7 +5726,7 @@
         if (e.serviceValue) {
           const badge = document.createElement('span');
           badge.textContent = e.serviceValue;
-          const colorInfo = serviceColors[e.serviceValue] || { bg: 'var(--red)', text: '#fff' };
+          const colorInfo = e.badge || serviceColors[e.serviceValue] || { bg: 'var(--red)', text: '#fff' };
           badge.style.cssText = `position: absolute; top: -6px; right: -6px; background: ${colorInfo.bg}; color: ${colorInfo.text}; font-size: 10px; font-weight: 700;
                                  padding: 3px 7px; border-radius: 10px; box-shadow: var(--sh-sm); letter-spacing: 0.3px;`;
           card.appendChild(badge);
@@ -5627,8 +5757,8 @@
           p.style.padding = '40px';
           container.appendChild(p);
         } else {
-          [...modalGroups, modalGroupOther].forEach(group => {
-            const list = elements.filter(e => groupTitleOfValue(e.serviceValue) === group.title);
+          [modalGroupProf, ...modalGroups, modalGroupOther].forEach(group => {
+            const list = elements.filter(e => modalGroupOf(e) === group.title);
             if (!list.length) return;
             const h = document.createElement('div');
             h.className = 'modal-group-title';
@@ -5811,11 +5941,16 @@
           const isToday = now.getFullYear() === year && now.getMonth() + 1 === month && now.getDate() === day;
           const h = now.getHours();
           let values = ["PN", "ED", "EN", "ET"];
-          if (isToday && h >= 20) values = ["PN", "EN", "ET"];
+          if (await isQcom()) values = ["PN", "EN", "ET"];   /* Quadro de Comando: piquete, ECIN de noite e os profissionais N */
+          else if (isToday && h >= 20) values = ["PN", "EN", "ET"];
           else if (isToday && h >= 8) values = ["ED", "ET"];
           const title = `Escala - ${formatDateWithWeekday(day, month, year)}`;
           openServiceModal(title, null);
-          openServiceModal(title, await applyPlanTags(await fetchServiceElements(day, month, values, year), day, month, year));
+          const [vol, prof] = await Promise.all([
+            fetchServiceElements(day, month, values, year).then(l => applyPlanTags(l, day, month, year)),
+            fetchProfElements(day, month, year, values)
+          ]);
+          openServiceModal(title, [...prof, ...vol]);
         }
         function showFullScaleCalendar(monthIndex) {
           const year = getWorkYear(monthIndex);
@@ -5902,7 +6037,8 @@
               document.querySelector(".main-content").appendChild(card);
               return;
             }
-            if (IS_CENTRAL) {
+            if (IS_CENTRAL || await isQcom()) {
+              if (requestId !== currentFetchRequestId) return;
               btnBackWrapper.classList.add("show");
               showFullScaleCalendar(month);
               return;
@@ -38202,7 +38338,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.31 - 2026-12-15 - Analise de Perigo: abre logo com os ultimos dados guardados e atualiza tudo em paralelo';
+  window.CB360_BUILD='v23.32 - 2026-12-16 - Escalas (voluntarios): no piquete (PN) mostra tambem os profissionais de turno N, com a funcao (INEM, OPTEL...); Quadro de Comando ve o calendario do mes (PN, EN, ET + profissionais N)';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
