@@ -315,12 +315,9 @@
       this.classList.toggle("fa-eye-slash");
     });
     function showToast(message, duration = 2000, type = "error") {
-      const toast = document.getElementById("toast");
-      const iconClass = type === "success" ? "fa-circle-check" : "fa-circle-exclamation";
-      toast.innerHTML = `<i class="fa-solid ${iconClass}"></i> <span>${message}</span>`;
-      toast.className = `toast show ${type}`;
-      setTimeout(() => toast.classList.remove("show"), duration);
-    }
+        /* aviso único da app (ver __cbToast no shell) */
+        if (window.parent.__cbToast) window.parent.__cbToast(message, arguments.length > 2 ? type : null, duration);
+      }
     document.getElementById('login-footer-year').textContent = new Date().getFullYear();
   <\/script>
   </body>
@@ -423,6 +420,11 @@
       ============================================================ */
       .next-pill {display: inline-flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--border); border-radius: 50px; padding: 6px 13px; font-size: 11.5px; font-weight: 500; color: var(--txt-2); box-shadow: var(--sh-sm); align-self: flex-start;}
       .next-pill .material-icons {font-size: 14px; color: var(--red);}
+      /* aviso discreto: notificações desligadas neste telemóvel */
+      .notif-off-pill {display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; border: 1px solid rgba(229,57,53,.35); background: rgba(229,57,53,.08); color: var(--txt-1); border-radius: 50px; padding: 6px 13px; font: 500 11.5px 'Inter', sans-serif; cursor: pointer; box-shadow: var(--sh-sm);}
+      .notif-off-pill[hidden] {display: none;}
+      .notif-off-pill .material-icons {font-size: 14px; color: var(--red);}
+      .notif-off-pill b {color: var(--red); font-weight: 700;}
       /* ============================================================
       GRID CARD CONTAINER
       ============================================================ */
@@ -645,6 +647,7 @@
         <span class="material-icons">event</span>
         <span class="next-service-text">Próximo Serviço: —</span>
       </div>
+      <button type="button" id="notifOffPill" class="notif-off-pill" hidden></button>
       <div class="grid-card">
         <div class="btn-grid">
           <button class="mbtn" data-module="scales" onclick="selBtn(this); openScales()">
@@ -1176,10 +1179,28 @@
       function pushOff() { try { return localStorage.getItem(PUSH_OFF_KEY) === '1'; } catch (_) { return false; } }
       function notifOn() { return 'Notification' in window && Notification.permission === 'granted' && !pushOff(); }
       function renderNotifMenu() {
+        renderNotifPill();
         const it = document.getElementById('notifMenuItem'); if (!it) return;
         it.innerHTML = notifOn()
           ? '<span class="material-icons">notifications_off</span> Desativar Notificações'
           : '<span class="material-icons">notifications_active</span> Ativar Notificações';
+      }
+      /* aviso no menu principal quando este telemóvel não recebe notificações
+         (sem suporte, desligadas, ou o registo falhou) — evita casos como alguém da equipa INEM sem receber as saídas */
+      let pushRegFailed = false;
+      function renderNotifPill() {
+        const b = document.getElementById('notifOffPill'); if (!b) return;
+        if (window.isCentralUser) { b.hidden = true; return; }
+        const supported = 'Notification' in window;
+        if (supported && notifOn() && !pushRegFailed) { b.hidden = true; return; }
+        const [txt, act] = !supported ? ['Notificações indisponíveis', 'Ajuda']
+                         : pushRegFailed ? ['Notificações com erro', 'Tentar']
+                         : ['Notificações desligadas', 'Ativar'];
+        b.innerHTML = `<span class="material-icons">notifications_off</span>${txt} · <b>${act}</b>`;
+        b.onclick = !supported
+          ? () => { showModal('notifHelpModal'); updateNotifHelpStatus(); }
+          : async () => { pushRegFailed = false; await enableNotifications(); };
+        b.hidden = false;
       }
       function toggleNotifications() { return notifOn() ? disableNotifications() : enableNotifications(); }
       /* aviso no estilo da app (em vez da caixa do browser "cb-360-app.vercel.app diz") */
@@ -1289,14 +1310,8 @@
       /* ============================== TOAST ============================== */
       let toastTimeout;
       function showToast(message) {
-        const toast = document.getElementById('toast');
-        if (!toast) return;
-        toast.textContent = message;
-        toast.classList.add('show');
-        clearTimeout(toastTimeout);
-        toastTimeout = setTimeout(() => {
-          toast.classList.remove('show');
-        }, 2500);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message);
       }
       /* ======================= CONTA DA CENTRAL (account_type = 'central') =======================
          Só serve para receber as push dos estados dos veículos; o trabalho é feito no Online. */
@@ -1305,7 +1320,7 @@
                                'INOP': ['Inoperacional', '#c62828'], 'Em Parque (manual)': ['Em Parque', '#22c55e'], 'Em Serviço (manual)': ['Em Serviço', '#ff9800']};
       function applyCentralView() {
         window.isCentralUser = true;
-        document.querySelectorAll('.next-pill, .grid-card, .switch-row').forEach(el => el.style.display = 'none');
+        document.querySelectorAll('.next-pill, .grid-card, .switch-row, #notifOffPill').forEach(el => el.style.display = 'none');
         if (document.getElementById('centralCard')) return;
         const card = document.createElement('div');
         card.id = 'centralCard';
@@ -1705,7 +1720,6 @@
       function switchTab(tab) {
         if (tab === 'config' && window.isVehicleUser) {
           showToast('🔒 Sem acesso a esta funcionalidade');
-          if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
           return;
         }
         const indicator = document.getElementById('swIndicator');
@@ -1778,7 +1792,6 @@
           input.type = 'password';
           if (icon) icon.textContent = 'visibility_off';
         }
-        if (navigator.vibrate) navigator.vibrate(30);
       }
       function closeConfigModal(modalId = 'configModal') {
         const container = document.getElementById('passwordChangeContainer');
@@ -1850,7 +1863,6 @@
       }
       /* ======================= NOTIFICATIONS LOGIC ======================= */
       async function openNotifications() {
-        if (navigator.vibrate) navigator.vibrate(30);
         showModal('notificationsModal');
         const nInt = getNInt();
         const listContainer = document.getElementById('notificationsList');
@@ -2168,7 +2180,6 @@
           html.classList.add('dark');
           localStorage.setItem('sgo-theme', 'dark');
         }
-        if (navigator.vibrate) navigator.vibrate(30);
       }
       function loadTheme() {
         if (localStorage.getItem('sgo-theme') === 'dark') {
@@ -2179,7 +2190,6 @@
         const dropdown = document.getElementById('menuDropdown');
         if (!dropdown) return;
         dropdown.classList.toggle('open');
-        if (navigator.vibrate) navigator.vibrate(30);
       }
       document.addEventListener('click', function(event) {
         const menuDots = document.getElementById('menuDotsBtn');
@@ -2196,7 +2206,6 @@
         if (modal) {
           modal.classList.add('show');
           document.body.style.overflow = 'hidden';
-          if (navigator.vibrate) navigator.vibrate(50);
         }
       }
       function closeModal(modalId) {
@@ -2255,7 +2264,6 @@
           if (btn !== button) btn.classList.remove('sel');
         });
         button.classList.add('sel');
-        if (navigator.vibrate) navigator.vibrate(100);
         setTimeout(() => button.classList.remove('sel'), 2000);
       }
       /* ============ TIPO DE VÍNCULO (PROFISSIONAL / VOLUNTÁRIO) ============ */
@@ -2359,7 +2367,6 @@
           e.preventDefault();
           e.stopPropagation();
           showToast('🔒 Sem acesso a esta funcionalidade');
-          if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
         };
         if (!btn.querySelector('.lock-icon')) {
           const lock = document.createElement('span');
@@ -2547,7 +2554,9 @@
         /* com as notificações já permitidas, volta a confirmar o registo deste telemóvel em cada abertura
            (se o registo foi apagado ou expirou, refaz-se sozinho; erros ficam só na consola) */
         if (notifOn()) {
-          setTimeout(() => initializePushWithoutPermission().catch(e => console.warn('Registo de notificações:', e && e.message)), 2500);
+          setTimeout(() => initializePushWithoutPermission()
+            .then(() => { if (pushRegFailed) { pushRegFailed = false; renderNotifPill(); } })
+            .catch(e => { console.warn('Registo de notificações:', e && e.message); pushRegFailed = true; renderNotifPill(); }), 2500);
         }
         renderNotifMenu();
         resolveIsProfessional().then(isProf => {
@@ -2820,7 +2829,6 @@
           if (btn !== button) btn.classList.remove('selected');
         });
         button.classList.add('selected');
-        if (navigator.vibrate) navigator.vibrate(100);
         setTimeout(() => {
           button.classList.remove('selected');
         }, 2000);
@@ -4452,16 +4460,21 @@
           endYearSoft();
           const r = mainContent.getBoundingClientRect();
           const c = mainContent.cloneNode(true);
-          c.removeAttribute("id");
-          c.querySelectorAll("[id]").forEach(n => n.removeAttribute("id"));
+          /* mantém os ids (para o CSS por id continuar a aplicar-se e a cópia ficar igual); como fica no fim do body,
+             getElementById/querySelector continuam a devolver primeiro os elementos reais */
           c.querySelectorAll("button[data-y]").forEach(n => n.classList.toggle("on", Number(n.dataset.y) === newYear));
           c.setAttribute("aria-hidden", "true");
+          [c, ...c.querySelectorAll("*")].forEach(n => { n.style.animation = "none"; n.style.transition = "none"; });   /* a cópia não repete animações de entrada */
           c.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;overflow:hidden;z-index:50;pointer-events:none;background:${getComputedStyle(document.body).backgroundColor};`;
           document.body.appendChild(c);
           c.scrollTop = mainContent.scrollTop;
           yearSoftCover = c;
         }
         function endYearSoft() {
+          /* os cards novos aparecem logo completos (sem a animação de entrada), para a troca ser de uma só vez */
+          document.querySelectorAll("#nextServicesCard .nextserv-card").forEach(c => {
+            c.style.animation = "none"; c.style.transition = "none"; c.style.opacity = "1"; c.style.transform = "none";
+          });
           if (yearSoftCover) { yearSoftCover.remove(); yearSoftCover = null; }
         }
         document.getElementById("yearSel").addEventListener("click", e => {
@@ -4503,7 +4516,8 @@
             if (!soft) hideBackButtonInstant();
             mainContent.style.paddingTop = "";
             if (!soft) await toggleMobileMonthLayout(true);
-            hideAllServiceCards();
+            if (!soft) hideAllServiceCards();
+            else { const nsc = document.getElementById("noServicesCard"); if (nsc) nsc.remove(); document.getElementById("fsCalendar").style.display = "none"; }
             if (requestId !== currentFetchRequestId) return;
             /* dezembro + janeiro: se a escala de janeiro do ano seguinte já foi emitida, abre nesse ano e mostra o seletor para ver o ano corrente */
             const yearSel = document.getElementById("yearSel");
@@ -4529,6 +4543,7 @@
             if (requestId !== currentFetchRequestId) return;
             btnBackWrapper.classList.add("show");
             const showInformation = (message) => {
+              if (soft) hideAllServiceCards();
               const oldCard = document.getElementById("noServicesCard");
               if (oldCard) oldCard.remove();
               const mainContainer = document.querySelector(".main-content");
@@ -7108,22 +7123,9 @@
         document.body.classList.remove("mobile-month-selected");
       }
       function showToast(message, isSuccess = false) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        const content = document.querySelector(".main-content"); 
-        document.body.appendChild(toast);
-        if (content) content.classList.add("content-blur");
-        setTimeout(() => toast.classList.add("show"), 50);
-        setTimeout(() => {
-          toast.classList.remove("show");
-          if (content) content.classList.remove("content-blur");
-          if (isSuccess) {
-            resetSwapUI();
-            goBackToMain();
-          }
-          setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message, isSuccess ? 'success' : null);
+        if (isSuccess) setTimeout(() => { resetSwapUI(); goBackToMain(); }, 1800);
       }
       /* ================= TIPO DE VÍNCULO (PROFISSIONAL / VOLUNTÁRIO) ================= */
       async function isProfessionalElement() {
@@ -7490,7 +7492,6 @@
           if (btn !== button) btn.classList.remove('selected');
         });
         button.classList.add('selected');
-        if (navigator.vibrate) navigator.vibrate(100);
         setTimeout(() => {
           button.classList.remove('selected');
         }, 2000);
@@ -7922,6 +7923,23 @@
         });
         isLoadingCalendar = false;
       }
+      /* Trocas de Serviço trancadas? (corporation_data.mobile_modules_off ou user_accesses 'swaps' = false)
+         — muda a mensagem do mês atual: só sugere as trocas quando estão disponíveis */
+      let swapsLockedP = null;
+      function areSwapsLocked() {
+        if (swapsLockedP) return swapsLockedP;
+        const corp = String(getCorp() || "").trim(), nInt = String(getNInt() || "").trim();
+        swapsLockedP = Promise.all([
+          fetch(`${SUPABASE_URL}/rest/v1/corporation_data?select=mobile_modules_off&corp_oper_nr=eq.${encodeURIComponent(corp.padStart(4, "0"))}&limit=1`, {headers: getSupabaseHeaders()})
+            .then(r => r.ok ? r.json() : []).catch(() => []),
+          fetch(`${SUPABASE_URL}/rest/v1/user_accesses?select=module_key&corp_oper_nr=eq.${encodeURIComponent(corp)}&n_int=eq.${encodeURIComponent(nInt)}&module_key=eq.swaps&can_access=eq.false&limit=1`, {headers: getSupabaseHeaders()})
+            .then(r => r.ok ? r.json() : []).catch(() => [])
+        ]).then(([c, u]) => {
+          const off = String((c && c[0] && c[0].mobile_modules_off) || "").split(",").map(s => s.trim());
+          return off.includes("swaps") || (Array.isArray(u) && u.length > 0);
+        });
+        return swapsLockedP;
+      }
       /* ======================== HANDLE DAY CLICK ========================= */
       async function handleDayClick(day, dateStr, element) {
         if (element.classList.contains('processing')) return;
@@ -7932,7 +7950,9 @@
         if (!allowPiqPastMonthsEdit) {
           if (isPastMonth(currentMonthIndex, year)) return showToast("Não permitido alterar meses passados.");
           if (currentMonthIndex === new Date().getMonth() && year === new Date().getFullYear()) {
-            return showToast("Não pode efetuar alteração às disponibilidades do mês atual. Use a opção TROCAS DE SERVIÇO para efetuar uma troca com outro Bombeiro.");
+            return showToast(await areSwapsLocked()
+              ? "Não pode efetuar alteração às disponibilidades do mês atual. Para alterações, contacte o Chefe de Secção ou o Comando."
+              : "Não pode efetuar alteração às disponibilidades do mês atual. Use a opção TROCAS DE SERVIÇO para efetuar uma troca com outro Bombeiro.");
           }
         }
         element.classList.add('processing');
@@ -7996,18 +8016,8 @@
       }
       /* ============================== TOAST ============================== */
       function showToast(message) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        const content = document.querySelector(".main-content");
-        document.body.appendChild(toast);
-        if (content) content.classList.add("content-blur");
-        setTimeout(() => toast.classList.add("show"), 50);
-        setTimeout(() => {
-          toast.classList.remove("show");
-          if (content) content.classList.remove("content-blur");
-          setTimeout(() => toast.remove(), 300);
-        }, 4500);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message);
       }
       /* ============================== INIT =============================== */
       document.addEventListener('DOMContentLoaded', () => {
@@ -8625,18 +8635,8 @@
       }
       /* =========================== SHOW TOAST ============================ */
       function showToast(message) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        const content = document.querySelector(".main-content");
-        document.body.appendChild(toast);
-        if (content) content.classList.add("content-blur");
-        setTimeout(() => toast.classList.add("show"), 50);
-        setTimeout(() => {
-          toast.classList.remove("show");
-          if (content) content.classList.remove("content-blur");
-          setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message);
       }
       /* ======================== SAVE DAY TO SCALE ======================== */
       let allowPiqPastMonthsEdit = false;
@@ -9310,18 +9310,8 @@
       }
       /* ============================== TOAST ============================== */
       function showToast(message) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        const content = document.querySelector(".main-content");
-        document.body.appendChild(toast);
-        if (content) content.classList.add("content-blur");
-        setTimeout(() => toast.classList.add("show"), 50);
-        setTimeout(() => {
-          toast.classList.remove("show");
-          if (content) content.classList.remove("content-blur");
-          setTimeout(() => toast.remove(), 300);
-        }, 4500);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message);
       }
       /* ============================ HELPERS ============================== */
       async function sbJson(url, options = {}) {
@@ -9980,18 +9970,8 @@
       }
       /* =========================== SHOW TOAST ============================ */
       function showToast(message) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        const content = document.querySelector(".main-content");
-        document.body.appendChild(toast);
-        if (content) content.classList.add("content-blur");
-        setTimeout(() => toast.classList.add("show"), 50);
-        setTimeout(() => {
-          toast.classList.remove("show");
-          if (content) content.classList.remove("content-blur");
-          setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message);
       }
       /* ======================== SAVE DAY TO SCALE ======================== */
       let allowPiqPastMonthsEdit = false;
@@ -10623,18 +10603,8 @@
       }
       /* =========================== SHOW TOAST ============================ */
       function showToast(message) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        const content = document.querySelector(".main-content");
-        document.body.appendChild(toast);
-        if (content) content.classList.add("content-blur");
-        setTimeout(() => toast.classList.add("show"), 50);
-        setTimeout(() => {
-          toast.classList.remove("show");
-          if (content) content.classList.remove("content-blur");
-          setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message);
       }
       /* ======================== SAVE DAY TO SCALE ======================== */
       let allowPiqPastMonthsEdit = false;
@@ -11331,18 +11301,8 @@
       }
       /* =========================== SHOW TOAST ============================ */
       function showToast(message) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        const content = document.querySelector(".main-content");
-        document.body.appendChild(toast);
-        if (content) content.classList.add("content-blur");
-        setTimeout(() => toast.classList.add("show"), 50);
-        setTimeout(() => {
-          toast.classList.remove("show");
-          if (content) content.classList.remove("content-blur");
-          setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message);
       }
       /* ============================== INIT =============================== */
       document.addEventListener('DOMContentLoaded', async () => {
@@ -12265,18 +12225,8 @@
         document.getElementById('vacationCardsContainer').appendChild(card);
       }
       function showToast(message, ms = 3000) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        const content = document.querySelector(".main-content");
-        document.body.appendChild(toast);
-        if (content) content.classList.add("content-blur");
-        setTimeout(() => toast.classList.add("show"), 50);
-        setTimeout(() => {
-          toast.classList.remove("show");
-          if (content) content.classList.remove("content-blur");
-          setTimeout(() => toast.remove(), 300);
-        }, ms);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message, null, ms);
       }
       /* ============== PROFISSIONAIS / VOLUNTARIADO (vínculo definido na MainPage) ============== */
       let vacVoluntaryOpen = false;
@@ -12516,9 +12466,8 @@
         return t ? JSON.parse(t) : null;
       }
       function toast(msg) {
-        const t = document.getElementById('pvToast');
-        t.textContent = msg; t.classList.add('show');
-        clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3200);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(msg);
       }
       function ranges(list) {
         const out = [];
@@ -12897,9 +12846,8 @@
         return t ? JSON.parse(t) : null;
       }
       function toast(msg) {
-        const t = document.getElementById('pvToast');
-        t.textContent = msg; t.classList.add('show');
-        clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 3200);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(msg);
       }
       const stamp = ts => ts ? new Intl.DateTimeFormat('pt-PT', {timeZone: 'Europe/Lisbon', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(new Date(ts)).replace(',', ' ·') : '';
       const taskName = t => String(t.title || 'Ticket').replace(/^Tarefa:\s*/, '');
@@ -13296,18 +13244,8 @@
       }
       /* ======================== SHOW TOAST ========================= */
       function showToast(message) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        const content = document.querySelector(".main-content");
-        document.body.appendChild(toast);
-        if (content) content.classList.add("content-blur");
-        setTimeout(() => toast.classList.add("show"), 50);
-        setTimeout(() => {
-          toast.classList.remove("show");
-          if (content) content.classList.remove("content-blur");
-          setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message);
       }
       /* ======================== AUTO RESIZE ======================== */
       function autoResizeTextarea(el) {
@@ -13947,7 +13885,6 @@
         if (modal) {
           modal.classList.add('show');
           document.body.style.overflow = 'hidden';
-          if (navigator.vibrate) navigator.vibrate(50);
         }
       }
       function closeModal(modalId) {
@@ -14788,23 +14725,8 @@
       document.getElementById('positPopup')?.addEventListener('click', e => { if (e.target.id === 'positPopup') closePositPopup(); });
       /* ========================= TOAST FUCTIONS ========================== */
       function showToast(message, type = 'info', duration = 4000) {
-        const container = document.getElementById('toast-container');
-        if (!container) return;
-        const iconMap = {success: 'check_circle', error: 'error', warning: 'warning', info: 'info'};
-        const toast = document.createElement('div');
-        toast.className = `toast toast-${type}`;
-        toast.innerHTML = `<span class="material-icons">${iconMap[type] || 'info'}</span><span>${escapeHtml(message)}</span>`;
-        toast.onclick = () => {
-          container.removeChild(toast);
-        };
-        container.appendChild(toast);
-        setTimeout(() => toast.classList.add('show'), 50);
-        setTimeout(() => {
-          toast.classList.remove('show');
-          setTimeout(() => {
-            if (toast.parentNode === container) container.removeChild(toast);
-          }, 400);
-        }, duration);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message, arguments.length > 1 ? type : null, duration);
       }
       /* ======================== OCCURRENCE POPUP ========================= */
       function openOccurrencePopup(occurrence) {
@@ -15907,22 +15829,8 @@
         }
       }
       function showToast(message, type = 'success', duration = 3000) {
-        const container = document.getElementById('toastContainer');
-        const toast = document.createElement('div');
-        toast.className = `toast ${type}`;
-        const icon = type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ';
-        toast.innerHTML = `<span class="icon">${icon}</span><span>${escapeHtml(message)}</span>`;
-        toast.addEventListener('click', () => {
-          toast.style.animation = 'toastSlideOut 0.3s forwards ease-in';
-          setTimeout(() => toast.remove(), 300);
-        });
-        container.appendChild(toast);
-        setTimeout(() => {
-          if (toast.parentElement) {
-            toast.style.animation = 'toastSlideOut 0.3s forwards ease-in';
-            setTimeout(() => toast.remove(), 300);
-          }
-        }, duration);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message, arguments.length > 1 ? type : null, duration);
       }
       /* ============================== INIT =============================== */
       document.addEventListener('DOMContentLoaded', () => {
@@ -18832,9 +18740,6 @@
           }
         });
         button.classList.add('selected');
-        if (navigator.vibrate) {
-          navigator.vibrate(100);
-        }
         setTimeout(() => {
           button.classList.remove('selected');
         }, 2000);
@@ -19376,19 +19281,8 @@
         }
       }
       function showToast(message, type = 'success', duration = 3000) {
-        const container = document.getElementById('toastContainer');
-        if (!container) return;
-        const toast = document.createElement('div');
-        toast.className = `toast ${type}`;
-        toast.textContent = message;
-        toast.addEventListener('click', () => toast.remove());
-        container.appendChild(toast);
-        setTimeout(() => toast.remove(), duration + 500);
-      }
-      function vibrate(ms = 200) {
-        if (navigator.vibrate) {
-          navigator.vibrate(ms);
-        }
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message, arguments.length > 1 ? type : null, duration);
       }
       function showVehicleToast(message) {
         removeVehicleToast();
@@ -19409,9 +19303,6 @@
         if (vehicleINOP[vehicle] === true) {
           if (animate) {
             showToast(`${vehicle} está INOP!`, 'error');
-            if (navigator.vibrate) {
-              navigator.vibrate([100, 100, 100]);
-            }
           }
           if (selectedVehicle) {
             deselectVehicle();
@@ -19421,9 +19312,6 @@
         const clickedButton = (e && e.target && e.target.closest('.vehicle-btn')) || findVehicleButton(vehicle);
         if (selectedVehicle === vehicle && clickedButton && clickedButton.classList.contains('selected')) {
           deselectVehicle();
-          if (navigator.vibrate && animate) {
-            navigator.vibrate([50, 50, 50]);
-          }
           if (animate) {
             showToast(`Veículo desmarcado`, 'error');
           }
@@ -19445,9 +19333,6 @@
         if (buttonsContainerEl) buttonsContainerEl.style.display = 'block';
         if (warningMessageEl) warningMessageEl.style.display = 'none';
         toggleRetidoMacasButton(type);
-        if (navigator.vibrate && animate) {
-          navigator.vibrate(100);
-        }
       }
       function deselectVehicle(clearSaved = true) {
         selectedVehicle = null;
@@ -21537,7 +21422,6 @@
         if (modal) {
           modal.classList.add('show');
           document.body.style.overflow = 'hidden';
-          if (navigator.vibrate) navigator.vibrate(50);
         }
       }
       function closeModal(modalId) {
@@ -21586,9 +21470,6 @@
           }
         });
         button.classList.add('selected');
-        if (navigator.vibrate) {
-          navigator.vibrate(100);
-        }
         setTimeout(() => {
           button.classList.remove('selected');
         }, 2000);
@@ -22474,7 +22355,7 @@
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (e) {
           console.error('Erro ao gravar JSON:', e);
-          alert('❌ Não foi possível gravar o ficheiro.');
+          window.parent.__cbToast('Não foi possível gravar o ficheiro.', 'error');
         }
       }
       function carregarDados() {
@@ -22484,7 +22365,7 @@
         input.onchange = () => {
           const file = input.files && input.files[0];
           if (!file) return;
-          if (file.size > 5 * 1024 * 1024) { alert('❌ Ficheiro demasiado grande.'); return; }
+          if (file.size > 5 * 1024 * 1024) { window.parent.__cbToast('Ficheiro demasiado grande.', 'error'); return; }
           const reader = new FileReader();
           reader.onload = async () => {
             try {
@@ -22504,10 +22385,10 @@
                 el.dispatchEvent(new Event('change', {bubbles: true}));
               });
               await gcRestoreSitac(data.sitac);
-              alert('✅ Cenário carregado.');
+              window.parent.__cbToast('Cenário carregado.', 'success');
             } catch (e) {
               console.error('Erro ao carregar:', e);
-              alert('❌ Ficheiro inválido. Escolha um ficheiro gravado com "Gravar JSON".');
+              window.parent.__cbToast('Ficheiro inválido. Escolha um ficheiro gravado com "Gravar JSON".', 'error');
             }
           };
           reader.readAsText(file);
@@ -23417,7 +23298,7 @@
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (e) {
           console.error('Erro ao gravar JSON:', e);
-          alert('❌ Não foi possível gravar o ficheiro.');
+          window.parent.__cbToast('Não foi possível gravar o ficheiro.', 'error');
         }
       }
       function carregarDados() {
@@ -23427,7 +23308,7 @@
         input.onchange = () => {
           const file = input.files && input.files[0];
           if (!file) return;
-          if (file.size > 5 * 1024 * 1024) { alert('❌ Ficheiro demasiado grande.'); return; }
+          if (file.size > 5 * 1024 * 1024) { window.parent.__cbToast('Ficheiro demasiado grande.', 'error'); return; }
           const reader = new FileReader();
           reader.onload = async () => {
             try {
@@ -23447,10 +23328,10 @@
                 el.dispatchEvent(new Event('change', {bubbles: true}));
               });
               await gcRestoreSitac(data.sitac);
-              alert('✅ Cenário carregado.');
+              window.parent.__cbToast('Cenário carregado.', 'success');
             } catch (e) {
               console.error('Erro ao carregar:', e);
-              alert('❌ Ficheiro inválido. Escolha um ficheiro gravado com "Gravar JSON".');
+              window.parent.__cbToast('Ficheiro inválido. Escolha um ficheiro gravado com "Gravar JSON".', 'error');
             }
           };
           reader.readAsText(file);
@@ -24417,7 +24298,7 @@
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (e) {
           console.error('Erro ao gravar JSON:', e);
-          alert('❌ Não foi possível gravar o ficheiro.');
+          window.parent.__cbToast('Não foi possível gravar o ficheiro.', 'error');
         }
       }
       function carregarDados() {
@@ -24427,7 +24308,7 @@
         input.onchange = () => {
           const file = input.files && input.files[0];
           if (!file) return;
-          if (file.size > 5 * 1024 * 1024) { alert('❌ Ficheiro demasiado grande.'); return; }
+          if (file.size > 5 * 1024 * 1024) { window.parent.__cbToast('Ficheiro demasiado grande.', 'error'); return; }
           const reader = new FileReader();
           reader.onload = async () => {
             try {
@@ -24447,10 +24328,10 @@
                 el.dispatchEvent(new Event('change', {bubbles: true}));
               });
               await gcRestoreSitac(data.sitac);
-              alert('✅ Cenário carregado.');
+              window.parent.__cbToast('Cenário carregado.', 'success');
             } catch (e) {
               console.error('Erro ao carregar:', e);
-              alert('❌ Ficheiro inválido. Escolha um ficheiro gravado com "Gravar JSON".');
+              window.parent.__cbToast('Ficheiro inválido. Escolha um ficheiro gravado com "Gravar JSON".', 'error');
             }
           };
           reader.readAsText(file);
@@ -25730,7 +25611,7 @@
             });
           });
         } else {
-          alert("Por favor, insira uma descrição.");
+          window.parent.__cbToast("Por favor, insira uma descrição.", null);
           input.focus();
         }
       }  
@@ -25810,7 +25691,7 @@
           });
           sitacMap.closePopup();
         } else {
-          alert("Por favor, insira uma descrição para o setor.");
+          window.parent.__cbToast("Por favor, insira uma descrição para o setor.", null);
           input.focus();
         }
       }  
@@ -26149,10 +26030,10 @@
               if (s.description) savedDescriptions[id] = String(s.description).slice(0, 500);
               layer.bindPopup(createSectorPopup(id, s.type, layer));
             });
-            alert('✅ Dados importados com sucesso!');
+            window.parent.__cbToast('Dados importados com sucesso!', 'success');
           } catch (error) {
             console.error('Erro ao importar dados:', error);
-            alert('❌ Erro ao importar dados. Verifique o arquivo.');
+            window.parent.__cbToast('Erro ao importar dados. Verifique o arquivo.', 'error');
           }
         };
         reader.readAsText(file);
@@ -26237,7 +26118,7 @@
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (e) {
           console.error('Erro ao gravar JSON:', e);
-          alert('❌ Não foi possível gravar o ficheiro.');
+          window.parent.__cbToast('Não foi possível gravar o ficheiro.', 'error');
         }
       }
       function carregarDados() {
@@ -26247,7 +26128,7 @@
         input.onchange = () => {
           const file = input.files && input.files[0];
           if (!file) return;
-          if (file.size > 5 * 1024 * 1024) { alert('❌ Ficheiro demasiado grande.'); return; }
+          if (file.size > 5 * 1024 * 1024) { window.parent.__cbToast('Ficheiro demasiado grande.', 'error'); return; }
           const reader = new FileReader();
           reader.onload = async () => {
             try {
@@ -26267,10 +26148,10 @@
                 el.dispatchEvent(new Event('change', {bubbles: true}));
               });
               await gcRestoreSitac(data.sitac);
-              alert('✅ Cenário carregado.');
+              window.parent.__cbToast('Cenário carregado.', 'success');
             } catch (e) {
               console.error('Erro ao carregar:', e);
-              alert('❌ Ficheiro inválido. Escolha um ficheiro gravado com "Gravar JSON".');
+              window.parent.__cbToast('Ficheiro inválido. Escolha um ficheiro gravado com "Gravar JSON".', 'error');
             }
           };
           reader.readAsText(file);
@@ -26575,7 +26456,10 @@
       const nowLocal = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
       const nowFor = type => { const v = nowLocal(); return type === 'date' ? v.slice(0, 10) : type === 'time' ? v.slice(11) : v; };
       let toastT;
-      function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+      function toast(msg, ms = 2600) {
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(msg, null, ms);
+      }
       function cond(c) { if (!c) return true; const [k, ...vals] = c; return vals.includes(DATA[k]); }
       function secOf(f) { return SPEC.sections.find(s => s.f.includes(f)); }
       function visible(f) { return cond(f.showIf) && cond((secOf(f) || {}).showIf); }
@@ -27133,7 +27017,10 @@
       const nowLocal = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
       const nowFor = type => { const v = nowLocal(); return type === 'date' ? v.slice(0, 10) : type === 'time' ? v.slice(11) : v; };
       let toastT;
-      function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+      function toast(msg, ms = 2600) {
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(msg, null, ms);
+      }
       function cond(c) { if (!c) return true; const [k, ...vals] = c; return vals.includes(DATA[k]); }
       function secOf(f) { return SPEC.sections.find(s => s.f.includes(f)); }
       function visible(f) { return cond(f.showIf) && cond((secOf(f) || {}).showIf); }
@@ -27861,7 +27748,10 @@
       const nowLocal = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
       const nowFor = type => { const v = nowLocal(); return type === 'date' ? v.slice(0, 10) : type === 'time' ? v.slice(11) : v; };
       let toastT;
-      function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+      function toast(msg, ms = 2600) {
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(msg, null, ms);
+      }
       function cond(c) { if (!c) return true; const [k, ...vals] = c; return vals.includes(DATA[k]); }
       function secOf(f) { return SPEC.sections.find(s => s.f.includes(f)); }
       function visible(f) { return cond(f.showIf) && cond((secOf(f) || {}).showIf); }
@@ -29158,7 +29048,10 @@
       }
       function lisbonHM(d) { return new Intl.DateTimeFormat('pt-PT', {timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(d || new Date()); }
       let toastT;
-      function toast(msg, ms = 2800) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+      function toast(msg, ms = 2800) {
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(msg, null, ms);
+      }
       /* ----------------------------- estado ----------------------------- */
       let sb = null, ME = null, GROUP = '', TASKS = [], STATE = 'loading', ERR = '', UPDATED = null, alarmed = false;
       let TK_TASK = null, TK_SENDING = false;
@@ -29458,7 +29351,6 @@
           if (!data || !data.length) {
             toast('A tarefa já foi alterada por outra pessoa, ou não tem permissão.');
           } else {
-            if (navigator.vibrate) navigator.vibrate(15);
             toast(t.done ? 'Tarefa reposta em "Por realizar".' : 'Tarefa concluída.', 1800);
           }
         } catch (e) {
@@ -33516,7 +33408,7 @@
         div.setAttribute('data-nint', c.announce_ref);
         div.onclick = () => openChat(c.announce_ref, c.name);
         let pressTimer;
-        div.addEventListener('touchstart', () => { pressTimer = setTimeout(() => { if (navigator.vibrate) navigator.vibrate(50); openContactMenu(c.announce_ref, c.name); }, 500); }, {passive: true});
+        div.addEventListener('touchstart', () => { pressTimer = setTimeout(() => { openContactMenu(c.announce_ref, c.name); }, 500); }, {passive: true});
         div.addEventListener('touchend', () => clearTimeout(pressTimer));
         div.addEventListener('touchmove', () => clearTimeout(pressTimer));
         div.addEventListener('contextmenu', e => { e.preventDefault(); openContactMenu(c.announce_ref, c.name); });
@@ -33552,7 +33444,6 @@
         let pressTimer;
         div.addEventListener('touchstart', () => {
           pressTimer = setTimeout(() => {
-            if (navigator.vibrate) navigator.vibrate(50);
             openContactMenu(g.ref, g.name);
           }, 500);
         }, {passive: true});
@@ -34457,7 +34348,6 @@
         let pressTimerGeral;
         geral.addEventListener('touchstart', (e) => {
           pressTimerGeral = setTimeout(() => {
-            if (navigator.vibrate) navigator.vibrate(50);
             openContactMenu('geral', 'Chat Geral');
           }, 500);
         }, {
@@ -34523,7 +34413,6 @@
           let pressTimer;
           div.addEventListener('touchstart', (e) => {
             pressTimer = setTimeout(() => {
-              if (navigator.vibrate) navigator.vibrate(50);
               openContactMenu(user.n_int, user.abv_name);
             }, 500);
           }, {
@@ -35743,12 +35632,11 @@
         try {
           const {data, error} = await supabaseClient.rpc('cb360_chat_inem_ack', {p_id: id});
           if (error) throw error;
-          if (navigator.vibrate) navigator.vibrate(30);
           inemAckDone(id, data);
         } catch (e) {
           console.error('[INEM] Recebido:', e);
           btn.disabled = false;
-          if (typeof showToast === 'function') showToast('Não foi possível confirmar. Tente outra vez.'); else alert('Não foi possível confirmar. Tente outra vez.');
+          if (typeof showToast === 'function') showToast('Não foi possível confirmar. Tente outra vez.'); else window.parent.__cbToast('Não foi possível confirmar. Tente outra vez.', 'error');
         }
       };
       async function openChat(n_int, name) {
@@ -37381,7 +37269,6 @@
           isLongPress = false;
           pressTimer = setTimeout(() => {
             isLongPress = true;
-            if (navigator.vibrate) navigator.vibrate(50);
             const menu = document.getElementById('reaction-menu');
             if (menu) menu.style.display = 'none';
             toggleMessageSelection(messageElement, messageData);
@@ -37442,7 +37329,6 @@
           setTimeout(() => { messageElement.classList.remove('swipe-back'); if (ico) { ico.remove(); ico = null; } }, 220);
           if (dx > 55) {
             clearTimeout(pressTimer);
-            if (navigator.vibrate) navigator.vibrate(20);
             replyToMessage(messageData.id, messageData.abv_name, messageData.message);
             document.getElementById("chat-input")?.focus();
           }
@@ -38331,18 +38217,8 @@
         }
       }
       function showToast(message) {
-        const toast = document.createElement("div");
-        toast.className = "toast";
-        toast.textContent = message;
-        const content = document.querySelector(".main-content");
-        document.body.appendChild(toast);
-        if (content) content.classList.add("content-blur");
-        setTimeout(() => toast.classList.add("show"), 50);
-        setTimeout(() => {
-          toast.classList.remove("show");
-          if (content) content.classList.remove("content-blur");
-          setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        /* aviso único da app (ver __cbToast no shell) */
+        window.parent.__cbToast(message);
       }
       let selectedTipoRegisto = null;
       function selectTipoRegisto(tipo, button) {
@@ -38564,7 +38440,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.39 - 2026-12-17 - Escalas Profissional: troca de ano sem refresh';
+  window.CB360_BUILD='v23.44 - 2026-12-17 - Avisos uniformizados · aviso de notificações desligadas · aviso de nova versão · escalas sem rede';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
@@ -38625,16 +38501,114 @@
     });
     return inactP;
   };
-  function shellToast(msg){
-    var d=document.createElement('div');
-    d.textContent=msg;
-    d.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99998;max-width:84vw;'+
-      'padding:14px 18px;border-radius:12px;background:#1d2230;color:#fff;font:600 14px/1.4 system-ui,sans-serif;'+
-      'text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.45);border-left:4px solid #e53935;';
-    document.body.appendChild(d);
-    setTimeout(function(){d.remove();},2800);
+  /* ===== Aviso único da app (todas as páginas chamam window.parent.__cbToast) =====
+     Centrado, escuro, barra de cor à esquerda conforme o tipo: error · success · warning · info.
+     Sem tipo, é deduzido pelo texto. Toque fecha; um aviso novo substitui o anterior. */
+  var TOAST_COL={error:'#e53935',success:'#2e7d32',warning:'#f9a825',info:'#1e88e5'};
+  function toastType(m){
+    if(/atenção|aviso|\binop\b/i.test(m)) return 'warning';
+    if(/\bnão\b|\bnao\b|erro|inválid|invalid|falh|bloque|inativ|sem acesso|expir|incorret|obrigat|impossível|sem permiss|tente novamente|sem ligação|offline/i.test(m)) return 'error';
+    if(/sucesso|enviad|guardad|gravad|registad|aprovad|eliminad|removid|apagad|atualizad|marcad|conclu|aceite|confirmad|criad|adicionad|copiad/i.test(m)) return 'success';
+    return 'info';
   }
+  var toastEl=null, toastTm=null;
+  window.__cbToast=function(msg,type,ms){
+    var m=String(msg==null?'':msg).replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').trim();
+    if(!m) return;
+    var ty=TOAST_COL[type]?type:toastType(m);
+    if(!toastEl){
+      toastEl=document.createElement('div');
+      toastEl.setAttribute('role','status');
+      toastEl.setAttribute('aria-live','polite');
+      toastEl.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:99998;'+
+        'width:max-content;max-width:min(84vw,360px);box-sizing:border-box;padding:14px 18px;border-radius:12px;'+
+        'background:#1d2230;color:#fff;font:600 14px/1.45 Inter,system-ui,sans-serif;text-align:center;white-space:pre-line;'+
+        'box-shadow:0 8px 28px rgba(0,0,0,.45);opacity:0;transition:opacity .18s ease,transform .18s ease;cursor:pointer;';
+      toastEl.addEventListener('click',function(){hideToast();});
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent=m;
+    toastEl.style.borderLeft='4px solid '+TOAST_COL[ty];
+    toastEl.hidden=false;
+    requestAnimationFrame(function(){toastEl.style.opacity='1';toastEl.style.transform='translate(-50%,-50%) scale(1)';});
+    clearTimeout(toastTm);
+    var dur=Number(ms)>0?Number(ms):Math.max(2600,Math.min(6000,1600+m.length*35));
+    toastTm=setTimeout(hideToast,dur);
+  };
+  function hideToast(){
+    if(!toastEl) return;
+    clearTimeout(toastTm);
+    toastEl.style.opacity='0';toastEl.style.transform='translate(-50%,-50%) scale(.96)';
+    setTimeout(function(){ if(toastEl&&toastEl.style.opacity==='0') toastEl.hidden=true; },200);
+  }
+  function shellToast(msg){ window.__cbToast(msg,'error'); }
   var INACT_MSG='Elemento inativo: sem acesso a disponibilidades.';
+  /* ===== Consulta sem rede (menu principal e escalas) =====
+     Nestas páginas, cada leitura bem-sucedida da base de dados (GET /rest/v1) fica guardada neste telemóvel.
+     Sem rede, a mesma leitura devolve a última cópia guardada e aparece a faixa "Sem rede · dados de …".
+     Só para consulta: gravações continuam a precisar de rede. A cópia é apagada se entrar outro utilizador. */
+  var OFFLINE_PAGES={MainPage:1,ScalesViewMenu:1,ScalesView:1,ScalesViewProf:1};
+  var OFF_PRE='cb360_off:', OFF_IDX='cb360_off_idx', OFF_OWN='cb360_off_owner', OFF_MAX=200, OFF_MAX_LEN=300000;
+  function offOwner(){
+    var g=function(k){return sessionStorage.getItem(k)||localStorage.getItem(k)||'';};
+    return String(g('currentCorpOperNr')).trim().padStart(4,'0')+'|'+String(g('currentCorpNint')).trim().replace(/^0+/,'');
+  }
+  function offIdx(){ try{return JSON.parse(localStorage.getItem(OFF_IDX)||'[]');}catch(_){return [];} }
+  function offPurge(){
+    try{ offIdx().forEach(function(k){localStorage.removeItem(OFF_PRE+k);}); localStorage.removeItem(OFF_IDX); }catch(_){}
+  }
+  function offCheckOwner(){
+    try{ var o=offOwner(), cur=localStorage.getItem(OFF_OWN);
+      if(cur!==o){ offPurge(); localStorage.setItem(OFF_OWN,o); } }catch(_){}
+  }
+  var offBar=null;
+  function offShow(ts){
+    var d=new Date(ts), p2=function(n){return String(n).padStart(2,'0');};
+    var txt='Sem rede · dados de '+p2(d.getDate())+'/'+p2(d.getMonth()+1)+' às '+p2(d.getHours())+':'+p2(d.getMinutes());
+    if(!offBar){
+      offBar=document.createElement('div');
+      offBar.setAttribute('role','status');
+      offBar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 64px);z-index:99996;'+
+        'max-width:calc(100vw - 32px);box-sizing:border-box;padding:7px 14px;border-radius:50px;background:#1d2230;color:#fff;'+
+        'font:600 12px/1.3 Inter,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35);border-left:4px solid #f9a825;white-space:nowrap;cursor:pointer;';
+      offBar.addEventListener('click',function(){offHide();});
+      document.body.appendChild(offBar);
+    }
+    if(offBar.dataset.ts && Number(offBar.dataset.ts)<=ts && !offBar.hidden) return;   /* mostra a cópia mais antiga em uso */
+    offBar.dataset.ts=ts; offBar.textContent=txt; offBar.hidden=false;
+  }
+  function offHide(){ if(offBar){ offBar.hidden=true; offBar.dataset.ts=''; } }
+  window.__cbOff={
+    put:function(key,body){
+      if(!body||body.length>OFF_MAX_LEN) return;
+      offCheckOwner();
+      var idx=offIdx().filter(function(k){return k!==key;}); idx.push(key);
+      while(idx.length>OFF_MAX){ try{localStorage.removeItem(OFF_PRE+idx.shift());}catch(_){} }
+      var val=JSON.stringify({t:Date.now(),b:body});
+      for(var i=0;i<2;i++){
+        try{ localStorage.setItem(OFF_PRE+key,val); localStorage.setItem(OFF_IDX,JSON.stringify(idx)); return; }
+        catch(e){ /* sem espaço: liberta metade das cópias mais antigas e tenta outra vez */
+          idx.splice(0,Math.ceil(idx.length/2)).forEach(function(k){try{localStorage.removeItem(OFF_PRE+k);}catch(_){}});
+          idx.indexOf(key)<0&&idx.push(key);
+        }
+      }
+    },
+    get:function(key){
+      offCheckOwner();
+      try{ var v=JSON.parse(localStorage.getItem(OFF_PRE+key)||'null'); return v&&v.b!=null?{b:v.b,ts:v.t}:null; }catch(_){return null;}
+    },
+    used:function(ts){ offShow(ts); },
+    live:function(){ offHide(); }
+  };
+  var OFFLINE_JS="<script>(function(){var P=window.parent,F=window.fetch;if(!P||!P.__cbOff)return;"+
+    "window.fetch=function(input,init){var self=this,url=typeof input==='string'?input:((input&&input.url)||''),"+
+    "m=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();"+
+    "if(m!=='GET'||!/\\/rest\\/v1\\//.test(url))return F.call(self,input,init);"+
+    "var rg='';try{rg=new Headers((init&&init.headers)||(input&&input.headers)||{}).get('Range')||'';}catch(_){}"+
+    "var key=url+(rg?'|'+rg:'');"+
+    "return F.call(self,input,init).then(function(r){if(r&&r.ok){P.__cbOff.live();r.clone().text().then(function(b){P.__cbOff.put(key,b);}).catch(function(){});}return r;},"+
+    "function(err){var c=P.__cbOff.get(key);if(!c)throw err;P.__cbOff.used(c.ts);"+
+    "return new Response(c.b,{status:200,headers:{'Content-Type':'application/json','X-CB360-Offline':'1'}});});};})();<\/script>";
   function show(name){
     /* guarda de sessão: sem token ou token expirado -> login */
     if(name!==DEFAULT && !hasSession()){
@@ -38652,7 +38626,8 @@
     f.className='view nocover';
     f.setAttribute('allow',ALLOW);
     f.style.visibility='hidden';
-    f.srcdoc=html.replace(/<head[^>]*>/i,function(m){return m+PRELUDE;});
+    offHide();
+    f.srcdoc=html.replace(/<head[^>]*>/i,function(m){return m+PRELUDE+(OFFLINE_PAGES[name]?OFFLINE_JS:'');});
     var done=false;
     function reveal(){
       if(done)return; done=true;
@@ -38856,6 +38831,48 @@
       forwardSw(d);
     });
   }
+  /* ===== Aviso de nova versão =====
+     Com a app aberta (ou retomada de segundo plano) continua a correr a versão antiga.
+     Pergunta ao servidor (HEAD, não passa pela cache do service worker) se o index.html mudou;
+     se mudou, mostra "Nova versão disponível · Atualizar" (recarrega na mesma página). */
+  (function(){
+    var etag0=null, lastCheck=0, bar=null, BUSY=false;
+    function head(){
+      return fetch('/index.html',{method:'HEAD',cache:'no-store'}).then(function(r){
+        if(!r.ok) return null;
+        return r.headers.get('etag')||r.headers.get('last-modified')||null;
+      }).catch(function(){return null;});
+    }
+    function showBar(){
+      if(bar) return;
+      bar=document.createElement('button');
+      bar.type='button';
+      bar.setAttribute('role','status');
+      bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 64px);z-index:99997;'+
+        'display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);padding:10px 16px;border:0;border-radius:50px;cursor:pointer;'+
+        'background:#1d2230;color:#fff;font:600 13px/1.2 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);border-left:4px solid #1e88e5;white-space:nowrap;';
+      bar.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64b5f6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>'+
+        '<span>Nova versão disponível · <b style="color:#64b5f6">Atualizar</b></span>';
+      bar.addEventListener('click',function(){ bar.disabled=true; bar.style.opacity='.7'; location.reload(); });
+      document.body.appendChild(bar);
+    }
+    function check(force){
+      if(BUSY || bar || !navigator.onLine) return;
+      var now=Date.now();
+      if(!force && now-lastCheck<5*60*1000) return;
+      lastCheck=now; BUSY=true;
+      head().then(function(tag){
+        BUSY=false;
+        if(!tag) return;
+        if(etag0===null){ etag0=tag; return; }
+        if(tag!==etag0) showBar();
+      });
+    }
+    window.addEventListener('load',function(){ setTimeout(function(){check(true);},4000); });
+    document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') check(false); });
+    window.addEventListener('online',function(){ check(true); });
+    setInterval(function(){ if(document.visibilityState==='visible') check(true); },10*60*1000);
+  })();
 })();
 </script>
 </body>
