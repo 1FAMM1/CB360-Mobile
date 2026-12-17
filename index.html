@@ -5378,7 +5378,7 @@
         const month = monthIndex + 1;
         const yearToFetch = getWorkYear(monthIndex);
         try {
-          const url = `${SUPABASE_URL}/rest/v1/reg_extras?select=day,value&n_int=eq.${nintCorp}&month=eq.${month}&year=eq.${yearToFetch}&value=eq.EX&corp_oper_nr=eq.${corpOperNr}`;
+          const url = `${SUPABASE_URL}/rest/v1/reg_extras?select=day,value&n_int=eq.${nintCorp}&month=eq.${month}&year=eq.${yearToFetch}&value=eq.EX&state=eq.Aprovado&corp_oper_nr=eq.${corpOperNr}`;
           const response = await fetch(url, { headers: getSupabaseHeaders() });
           if (!response.ok) return renderServiceChips("extrasSection", "extrasChips", []);
           const data = await response.json();
@@ -5636,7 +5636,7 @@
           if (!nintCorp || !corpOperNr) return [];
           const valuesToMatch = Array.isArray(value) ? value : getServiceValuesToMatch(value);
           const table = value === "EX" ? "reg_extras" : "reg_serv";
-          const regServUrl = `${SUPABASE_URL}/rest/v1/${table}?select=n_int,value&corp_oper_nr=eq.${corpOperNr}&day=eq.${day}&month=eq.${month}&year=eq.${year}&value=in.(${valuesToMatch.join(',')})`;
+          const regServUrl = `${SUPABASE_URL}/rest/v1/${table}?select=n_int,value&corp_oper_nr=eq.${corpOperNr}&day=eq.${day}&month=eq.${month}&year=eq.${year}&value=in.(${valuesToMatch.join(',')})${table === 'reg_extras' ? '&state=eq.Aprovado' : ''}`;   /* extras: só os aprovados no Online */
           const servResponse = await fetch(regServUrl, { headers: getSupabaseHeaders() });
           const servData = await servResponse.json();
           if (!Array.isArray(servData) || servData.length === 0) return [];
@@ -5790,7 +5790,7 @@
           const urlServ = `${SUPABASE_URL}/rest/v1/reg_serv?select=day,month,value&n_int=eq.${nintCorp}&value=in.(PN,ED,EN,ET,SB,OP)&month=eq.${selectedMonth + 1}&year=eq.${yearToFetch}&order=day.asc`;
           const responseServ = await fetch(urlServ, {headers: getSupabaseHeaders()});
           const dataServ = await responseServ.json();
-          const urlExtras = `${SUPABASE_URL}/rest/v1/reg_extras?select=day,month,value&n_int=eq.${nintCorp}&value=eq.EX&month=eq.${selectedMonth + 1}&year=eq.${yearToFetch}&order=day.asc`;
+          const urlExtras = `${SUPABASE_URL}/rest/v1/reg_extras?select=day,month,value&n_int=eq.${nintCorp}&value=eq.EX&state=eq.Aprovado&month=eq.${selectedMonth + 1}&year=eq.${yearToFetch}&order=day.asc`;
           const responseExtras = await fetch(urlExtras, {headers: getSupabaseHeaders()});
           const dataExtras = await responseExtras.json();
           const monthsCard = document.querySelector(".months-card");
@@ -5813,7 +5813,7 @@
           const monthParam = `month=eq.${selectedMonth + 1}&year=eq.${yearToFetch}&corp_oper_nr=eq.${corpOperNr}`;
           const [servRows, extraRows] = await Promise.all([
             fetchRows(`reg_serv?select=day,value,n_int&${monthParam}&value=in.(PN,ED,EN,ET,SB,OP)`),
-            fetchRows(`reg_extras?select=day,value,n_int&${monthParam}&value=eq.EX`)
+            fetchRows(`reg_extras?select=day,value,n_int&${monthParam}&value=eq.EX&state=eq.Aprovado`)
           ]);
           if (monthsCard && monthsCard.style.display !== "none") return;
           
@@ -8228,6 +8228,12 @@
       .calendar-day.selected {background: linear-gradient(135deg, var(--red), var(--red-dark)); color: #fff; font-weight: 700; border: 2px solid var(--red-dark);}
       .calendar-day.processing {opacity: 0.55; pointer-events: none;}
       .calendar-day.selected.today {background: linear-gradient(135deg, #27ae60, #1e8449); border: 2px solid #f39c12;}
+      /* estado decidido no Online (SQL 132): aprovado a verde, não aprovado riscado */
+      .calendar-day.selected.ex-ok {background: linear-gradient(135deg, #43a047, #1b5e20); border-color: #1b5e20;}
+      .calendar-day.selected.ex-no {background: repeating-linear-gradient(45deg, #ef9a9a 0 4px, #e57373 4px 8px); border-color: #c62828; color: #7f0000;}
+      .legend-color.ex-ok {background: linear-gradient(135deg, #43a047, #1b5e20);}
+      .legend-color.ex-no {background: repeating-linear-gradient(45deg, #ef9a9a 0 3px, #e57373 3px 6px);}
+      .calendar-legend {flex-wrap: wrap; gap: 6px 14px; align-content: center;}
       /* ============================================================
       LEGEND
       ============================================================ */
@@ -8303,7 +8309,15 @@
         <div id="legend" class="calendar-legend">
           <div class="legend-item">
             <span class="legend-color extras"></span>
-            <span class="legend-text">TURNOS EXTRA</span>
+            <span class="legend-text">POR DECIDIR</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-color ex-ok"></span>
+            <span class="legend-text">APROVADO</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-color ex-no"></span>
+            <span class="legend-text">NÃO APROVADO</span>
           </div>
         </div>
       </div>
@@ -8388,6 +8402,8 @@
       /* ======================== CALENDAR DISPLAY ========================= */
       let currentMonthIndex = null;
       let selectedDays = [];
+      let extraInfo = {};   /* por dia: estado e função decididos no Online */
+      const exStateClass = st => st === 'Aprovado' ? 'ex-ok' : (st === 'Não Aprovado' ? 'ex-no' : '');
       async function loadSelectedDaysFromSupabase(monthIndex) {
         const currentNintCorpStr = localStorage.getItem("currentCorpNint");
         const currentCorpOperNrStr = localStorage.getItem("currentCorpOperNr");
@@ -8405,7 +8421,7 @@
         }
         try {
           const response = await fetch(
-            `${SUPABASE_URL}/rest/v1/reg_extras?select=day&n_int=eq.${currentNintCorp}&corp_oper_nr=eq.${currentCorpOperNr}&month=eq.${month}&year=eq.${year}&value=eq.EX`, {
+            `${SUPABASE_URL}/rest/v1/reg_extras?select=day,state,extra_function,extra_function_note&n_int=eq.${currentNintCorp}&corp_oper_nr=eq.${currentCorpOperNr}&month=eq.${month}&year=eq.${year}&value=eq.EX`, {
               headers: getSupabaseHeaders()
             }
           );
@@ -8415,7 +8431,12 @@
             return [];
           }
           const data = await response.json();
-          return data.map(d => `${year}-${String(month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`);
+          extraInfo = {};
+          return data.map(d => {
+            const key = `${year}-${String(month).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
+            extraInfo[key] = {state: d.state || 'Em Aprovação', fn: d.extra_function === 'Outro' && d.extra_function_note ? `Outro (${d.extra_function_note})` : d.extra_function};
+            return key;
+          });
         } catch (err) {
           console.error('Erro de conexão ao ler:', err);
           return [];
@@ -8503,7 +8524,11 @@
         if (currentMonthIndex !== requestedMonth) { isLoadingCalendar = false; return; }
         selectedDays.forEach(dateStr => {
           const el = dayElementsByDate[dateStr];
-          if (el) el.classList.add('selected');
+          if (!el) return;
+          el.classList.add('selected');
+          const info = extraInfo[dateStr], cls = info ? exStateClass(info.state) : '';
+          if (cls) el.classList.add(cls);
+          if (info && info.state === 'Aprovado' && info.fn) el.title = `Aprovado · ${info.fn}`;
         });
         isLoadingCalendar = false;
       }
@@ -8540,6 +8565,11 @@
         const ids = getIds();
         if (!ids) return showToast("Sessão inválida. Volte a iniciar sessão.");
         const month = currentMonthIndex + 1;
+        /* já aprovado no Online: não se desmarca aqui (diz a função) */
+        const info = extraInfo[dateStr];
+        if (selectedDays.includes(dateStr) && info && info.state === 'Aprovado') {
+          return showToast(`Turno extra aprovado${info.fn ? ' · Função: ' + info.fn : ''}. Para alterar fale com o Comando.`);
+        }
         dayElement.classList.add('processing');
         try {
           if (selectedDays.includes(dateStr)) {
@@ -8549,9 +8579,12 @@
               sbJson(`${SUPABASE_URL}/rest/v1/reg_disp?${filter}`, {method: 'DELETE'})
             ]);
             selectedDays = selectedDays.filter(d => d !== dateStr);
-            dayElement.classList.remove('selected');
+            delete extraInfo[dateStr];
+            dayElement.classList.remove('selected', 'ex-ok', 'ex-no');
+            dayElement.removeAttribute('title');
           } else if (await saveDayToExtras(ids, year, month, day)) {
             selectedDays.push(dateStr);
+            extraInfo[dateStr] = {state: 'Em Aprovação', fn: null};
             dayElement.classList.add('selected');
           }
         } catch (err) {
@@ -38493,7 +38526,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.34 - 2026-12-17 - Ferias: cada periodo seguido e um pedido (aprovar/recusar por periodo)';
+  window.CB360_BUILD='v23.35 - 2026-12-17 - Turnos Extra: estado (por decidir/aprovado/nao aprovado) e funcao; Escalas so mostram extras aprovados';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
