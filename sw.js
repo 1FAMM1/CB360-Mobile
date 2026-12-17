@@ -1,5 +1,10 @@
     /* =========================================================
     CB360 Mobile - Complete Service Worker
+    v6.8.0 - Rede fraca: a abertura da app espera no máximo ~3 s pela rede; depois abre com a versão guardada
+    e continua a descarregar a nova por trás. Se a nova for diferente, avisa a app (NEW_VERSION_READY)
+    para mostrar "Nova versão disponível · Atualizar".
+    v6.7.0 - Fontes (Inter e ícones Material) guardadas numa cache própria: sem rede os ícones continuam a aparecer
+    (consulta das escalas sem rede). A cache das fontes não é apagada quando muda a versão.
     v6.6.0 - Cada envio traz um id (nid); o servidor envia 2 cópias e a 2.ª substitui a 1.ª em silêncio
     (no Xiaomi a 1.ª perdia-se quando o Chrome estava a dormir).
     v6.5.0 - Etiqueta por conversa/aviso: avisos seguidos já não se substituem.
@@ -14,7 +19,10 @@
     to 'Response'); devolve sempre um Response válido, com
     fallback para index.html em navegações offline.
     ========================================================= */
-    const CACHE_NAME = 'cb360-cache-v6.6.0';
+    const CACHE_NAME = 'cb360-cache-v6.8.0';
+    const NAV_TIMEOUT_MS = 3000;
+    const FONTS_CACHE = 'cb360-fonts-v1';
+    const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
     const ASSETS_TO_CACHE = ['/', '/index.html', '/manifest.json'];
     let activeChats = new Map();
     /* ids de notificações já mostradas (o servidor envia cada aviso 2x por causa de telemóveis que adormecem o Chrome) */
@@ -34,7 +42,7 @@
           caches.keys().then((cacheNames) => {
             return Promise.all(
               cacheNames.map((cache) => {
-                if (cache !== CACHE_NAME) {
+                if (cache !== CACHE_NAME && cache !== FONTS_CACHE) {
                   return caches.delete(cache);
                 }
               })
@@ -48,17 +56,49 @@
         return;
       }
       if (event.request.mode === 'navigate') {
-        event.respondWith(
-          fetch(event.request).then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              const copy = networkResponse.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+        event.respondWith((async () => {
+          const cache = await caches.open(CACHE_NAME);
+          const cached = await cache.match('/index.html');
+          const network = fetch(event.request).then((res) => {
+            if (res && res.status === 200) {
+              const copy = res.clone();
+              const put = cache.put('/index.html', copy); try { event.waitUntil(put); } catch (_) {}
             }
-            return networkResponse;
-          }).catch(() => caches.match('/index.html').then((cached) => cached || new Response(
-            'Sem ligação à rede e sem versão em cache.',
-            { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
-          )))
+            return res;
+          });
+          if (!cached) {
+            /* primeira abertura (sem cópia): só a rede serve */
+            return network.catch(() => new Response('Sem ligação à rede e sem versão em cache.',
+              { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
+          }
+          let timedOut = false;
+          const timer = new Promise((resolve) => setTimeout(() => { timedOut = true; resolve(null); }, NAV_TIMEOUT_MS));
+          const winner = await Promise.race([network.catch(() => null), timer]);
+          if (winner && winner.status === 200) return winner;
+          /* rede lenta ou em falha: abre já com a cópia; se a rede ainda trouxer uma versão diferente, avisa a app */
+          if (timedOut) {
+            event.waitUntil(network.then(async (res) => {
+              const a = cached.headers.get('etag'), b = res && res.headers.get('etag');
+              if (!res || res.status !== 200 || !a || !b || a === b) return;
+              const id = event.resultingClientId || event.clientId;
+              const c = id ? await self.clients.get(id) : null;
+              if (c) c.postMessage({ type: 'NEW_VERSION_READY' });
+            }).catch(() => {}));
+          }
+          return cached;
+        })());
+        return;
+      }
+      /* fontes: responde da cache e atualiza em segundo plano; sem cache vai à rede e guarda */
+      if (FONT_HOSTS.includes(new URL(event.request.url).hostname)) {
+        event.respondWith(
+          caches.open(FONTS_CACHE).then((cache) => cache.match(event.request).then((cached) => {
+            const net = fetch(event.request).then((res) => {
+              if (res && (res.ok || res.type === 'opaque')) cache.put(event.request, res.clone());
+              return res;
+            }).catch(() => cached || new Response('', { status: 504, statusText: 'Gateway Timeout' }));
+            return cached || net;
+          }))
         );
         return;
       }
