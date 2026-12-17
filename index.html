@@ -11784,6 +11784,27 @@
         if (now.getMonth() === 11 && selectedMonthIndex === 0 && now.getDate() >= 15) return now.getFullYear() + 1;
         return now.getFullYear();
       }
+      /* dias escolhidos → períodos seguidos (ex.: 10–15 e 25–31 = dois pedidos).
+         Profissionais: um fim de semana ou feriado pelo meio não parte o período (esses dias não se marcam). */
+      function vacSplitPeriods(daysList, year, month) {
+        const list = [...new Set(daysList)].sort((a, b) => a - b), out = [];
+        const hol = vacType === 'Profissional' ? vacHolidaysForMonth(year, month) : new Map();
+        const skippable = d => {
+          if (vacType !== 'Profissional') return false;
+          const wd = new Date(year, month - 1, d).getDay(), h = hol.get(d);
+          return wd === 0 || wd === 6 || (h && !h.optional);
+        };
+        for (const d of list) {
+          const cur = out[out.length - 1];
+          if (cur) {
+            let last = cur[cur.length - 1], gap = true;
+            for (let x = last + 1; x < d; x++) if (!skippable(x)) { gap = false; break; }
+            if (gap) { cur.push(d); continue; }
+          }
+          out.push([d]);
+        }
+        return out;
+      }
       function parseDays(str) {
         return String(str || "").split(",").map(d => parseInt(d.trim(), 10)).filter(d => !isNaN(d));
       }
@@ -12017,25 +12038,39 @@
         try {
           const existing = await sbJson(`${SUPABASE_URL}/rest/v1/ped_vacat?select=id,day,state&n_int=eq.${n_int}&corp_oper_nr=eq.${corp_oper_nr}&year=eq.${year}&month=eq.${month}&vacation_type=eq.${encodeURIComponent(vacType)}`) || [];
           const approvedDays = new Set(existing.filter(r => r.state === "Aprovadas").flatMap(r => parseDays(r.day)));
-          const editable = existing.find(r => r.state !== "Aprovadas");
+          const editable = existing.filter(r => r.state !== "Aprovadas");
           const newDays = [...new Set(selectedDays)].filter(d => !approvedDays.has(d)).sort((a, b) => a - b);
-          if (newDays.length === 0) {
-            if (!editable) { showToast("Selecione pelo menos um dia."); return; }
-            await sbJson(`${SUPABASE_URL}/rest/v1/ped_vacat?id=eq.${editable.id}`, {method: 'DELETE'});
-            showToast("Pedido de férias cancelado.");
-          } else if (editable) {
-            const saved = await sbJson(`${SUPABASE_URL}/rest/v1/ped_vacat?id=eq.${editable.id}`, {
-              method: 'PATCH', headers: getSupabaseHeaders({returnRepresentation: true}),
-              body: JSON.stringify({day: newDays.join(','), state: "Em Aprovação"})
-            });
-            afterVacationSaved(saved && saved[0], month, year, newDays);
-          } else {
+          /* cada período seguido é um pedido próprio (o Comando aprova ou recusa cada um à parte).
+             Nos profissionais, fins de semana e feriados pelo meio não partem o período. */
+          const blocks = vacSplitPeriods(newDays, year, month);
+          const key = list => [...list].sort((a, b) => a - b).join(',');
+          const kept = new Set();
+          let changed = 0;
+          for (const b of blocks) {
+            const same = editable.find(r => !kept.has(r.id) && key(parseDays(r.day)) === key(b));
+            if (same && same.state !== "Recusadas") { kept.add(same.id); continue; }   /* período já pedido, igual: fica como está */
+            if (same) {   /* período recusado, voltou a ser pedido */
+              kept.add(same.id);
+              const saved = await sbJson(`${SUPABASE_URL}/rest/v1/ped_vacat?id=eq.${same.id}`, {
+                method: 'PATCH', headers: getSupabaseHeaders({returnRepresentation: true}),
+                body: JSON.stringify({state: "Em Aprovação"})
+              });
+              afterVacationSaved(saved && saved[0], month, year, b);
+              changed++;
+              continue;
+            }
             const saved = await sbJson(`${SUPABASE_URL}/rest/v1/ped_vacat`, {
               method: 'POST', headers: getSupabaseHeaders({returnRepresentation: true}),
-              body: JSON.stringify({n_int, corp_oper_nr, year, month, day: newDays.join(','), state: "Em Aprovação", vacation_type: vacType})
+              body: JSON.stringify({n_int, corp_oper_nr, year, month, day: b.join(','), state: "Em Aprovação", vacation_type: vacType})
             });
-            afterVacationSaved(saved && saved[0], month, year, newDays);
+            afterVacationSaved(saved && saved[0], month, year, b);
+            changed++;
           }
+          /* pedidos ainda por aprovar que já não correspondem a nenhum período: saem */
+          const gone = editable.filter(r => !kept.has(r.id));
+          for (const r of gone) await sbJson(`${SUPABASE_URL}/rest/v1/ped_vacat?id=eq.${r.id}`, {method: 'DELETE'});
+          if (!blocks.length && !gone.length) { showToast("Selecione pelo menos um dia."); return; }
+          if (!changed) showToast(blocks.length ? (gone.length ? "Pedido de férias atualizado." : "Sem alterações ao pedido.") : "Pedido de férias cancelado.");
           await loadVacations();
           if (currentMonthIndex !== null) renderCalendarGrid(currentMonthIndex);
         } catch (err) {
@@ -38458,7 +38493,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.33 - 2026-12-16 - Disponibilidades e ferias: de 15 a 31 de dezembro so Dezembro e Janeiro (ano seguinte); fevereiro a novembro bloqueados';
+  window.CB360_BUILD='v23.34 - 2026-12-17 - Ferias: cada periodo seguido e um pedido (aprovar/recusar por periodo)';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
