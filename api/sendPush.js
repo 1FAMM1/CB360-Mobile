@@ -75,7 +75,15 @@
           .select('endpoint, auth, p256dh')
           .eq('corp_oper_nr', corp);
         const isAviso = String(body.tipo || '') === 'aviso';
+        /* Conta da Central (9999): só recebe os avisos enviados diretamente a ela (estados dos veículos,
+           atualizações do terreno, composição DECIR). Fica fora dos avisos gerais (comunicados, eventos, POSIT...)
+           e do chat, porque é a própria SALOC que os emite. */
+        const CENTRAL_N = 9999;
+        if (/^0*9999$/.test(recipient) && !isAviso) {
+          return res.status(200).json({ success: true, info: 'A Central não recebe mensagens do chat por notificação.' });
+        }
         if (recipient === 'geral') {
+          query = query.neq('n_int', CENTRAL_N);
           if (!isAviso) query = query.neq('n_int', parseInt(senderNint, 10));
         } else if (isGroup) {
           query = query.in('n_int', groupTargets);
