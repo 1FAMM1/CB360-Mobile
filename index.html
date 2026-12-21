@@ -559,6 +559,14 @@
       .modal-foot {padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px;}
       .btn-close {background: linear-gradient(to right, var(--red-dark), var(--red)); color: white; border: none; padding: 9px 22px; border-radius: 50px; font-size: 13px; font-weight: 600; cursor: pointer; transition: opacity var(--ease);}
       .btn-close:hover {opacity: 0.88;}
+      /* terminar sessão (menu ⋮) */
+      .menu-item.logout {color: #d32f2f; font-weight: 600; border-top: 1px solid var(--border); margin-top: 4px; border-radius: 0 0 var(--r-sm) var(--r-sm);}
+      .menu-item.logout .material-icons {color: #d32f2f;}
+      .btn-cancel {background: transparent; color: var(--txt-1); border: 1px solid var(--border); padding: 9px 22px; border-radius: 50px; font-size: 13px; font-weight: 600; cursor: pointer;}
+      #logoutModal .modal-body {text-align: center;}
+      #logoutModal .lo-ico {font-size: 40px; color: #d32f2f; display: block; margin: 0 auto 6px;}
+      #logoutModal .modal-foot {justify-content: center;}
+      #logoutModal .btn-close:disabled {opacity: .6; cursor: default;}
       .notif-item {background: var(--surface-2); border-left: 3px solid var(--red); padding: 11px 13px; border-radius: var(--r-sm); margin-bottom: 8px;}
       .notif-item strong {display: block; font-size: 12.5px; color: var(--txt-1); margin-bottom: 2px;}
       .notif-item span {font-size: 12px; color: var(--txt-2);}
@@ -615,6 +623,7 @@
       <div class="menu-item" onclick="showTerms()"><span class="material-icons">description</span> Termos de Uso</div>
       <div class="menu-item" onclick="showAbout()"><span class="material-icons">info</span> Sobre o Sistema</div>
       <div class="menu-item" onclick="showContact()"><span class="material-icons">call</span> Contacto</div>
+      <div class="menu-item logout" onclick="askLogout()"><span class="material-icons">logout</span> Terminar Sessão</div>
       <div id="menuVersion" style="border-top:1px solid var(--border); margin-top:4px; padding:8px 12px 4px; font-size:11px; color:var(--txt-2); opacity:.7; text-align:center;"></div>
     </div>
     <header class="header">
@@ -764,7 +773,7 @@
         <div class="modal-head"><span class="material-icons">policy</span>Políticas de Privacidade</div>
         <div class="modal-body">
           <h3>Política de Privacidade — CB360</h3>
-          <p><strong>Última atualização:</strong> Agosto 2026 &nbsp;·&nbsp; <strong>Responsável pelo tratamento:</strong> Corpo de Bombeiros (ver dados em Contacto)</p>
+          <p><strong>Última atualização:</strong> Dezembro 2026 &nbsp;·&nbsp; <strong>Responsável pelo tratamento:</strong> <span class="corp-name">a sua corporação de bombeiros</span> (ver dados em Contacto)</p>
           <h4>1. Quem Trata os Seus Dados</h4>
           <p>O CB360 é utilizado pela sua corporação de bombeiros, que é a responsável pelo tratamento dos dados recolhidos através da aplicação. O sistema é operado tecnicamente pelo Grupo CB360, na qualidade de subcontratante.</p>
           <h4>2. Dados que Recolhemos</h4>
@@ -773,7 +782,7 @@
             • Fotografia de perfil (quando fornecida)<br>
             • Dados de autenticação (utilizador e password, armazenada de forma protegida)<br>
             • Dados operacionais: escalas, turnos, disponibilidades, trocas de serviço, assiduidade e faltas<br>
-            • Localização e status de viaturas (GPS/geolocalização operacional)<br>
+            • Estado das viaturas e localização das ocorrências (quando registada na aplicação)<br>
             • Mensagens trocadas no Chat Interno<br>
             • Notificações e comunicados internos<br>
             • Dados técnicos do dispositivo (para notificações push e funcionamento da app)
@@ -796,10 +805,11 @@
           <h4>5. Partilha com Terceiros</h4>
           <p>Alguns dados são processados por prestadores de serviços tecnológicos, apenas na medida do necessário:</p>
           <p>
-            • <strong>Supabase</strong> — alojamento de base de dados<br>
-            • <strong>Telegram</strong> — envio de notificações operacionais (composição de equipas)<br>
-            • <strong>IPMA</strong> — consulta pública de avisos meteorológicos (sem envio de dados pessoais)<br>
-            • Serviço de notificações push do navegador/dispositivo
+            • <strong>Supabase</strong> — base de dados, autenticação e ficheiros<br>
+            • <strong>Vercel</strong> — alojamento da aplicação e envio das notificações<br>
+            • Serviço de notificações push do navegador/dispositivo (Google, Apple ou Mozilla)<br>
+            • <strong>IPMA</strong> e <strong>Open-Meteo</strong> — avisos e dados meteorológicos (sem envio de dados pessoais)<br>
+            • <strong>OpenStreetMap</strong> — mapas (sem envio de dados pessoais)
           </p>
           <p>Não vendemos nem partilhamos os seus dados para fins de marketing ou publicidade.</p>
           <h4>6. Prazo de Conservação</h4>
@@ -814,7 +824,7 @@
             • Portabilidade dos dados<br>
             • Retirar consentimento, quando o tratamento se baseie nele
           </p>
-          <p>Para exercer estes direitos, contacte-nos através dos meios indicados na secção "Contacto".</p>
+          <p>Para exercer estes direitos, contacte <span class="corp-name">a sua corporação</span> através dos meios indicados em "Contacto".</p>
           <h4>8. Segurança</h4>
           <p>Aplicamos medidas técnicas e organizativas adequadas — autenticação segura, encriptação em trânsito e controlo de acesso por corporação — para proteger os seus dados contra acesso não autorizado, perda ou alteração.</p>
           <h4>9. Menores de Idade</h4>
@@ -822,7 +832,7 @@
           <h4>10. Alterações a Esta Política</h4>
           <p>Esta política pode ser atualizada periodicamente para refletir alterações legais ou funcionais da aplicação. A data da última atualização é sempre indicada no topo deste documento.</p>
           <h4>11. Contacto</h4>
-          <p>Para questões de privacidade ou exercício de direitos: <strong>privacy@cb360.pt</strong></p>
+          <p>Para exercer os seus direitos, contacte <span class="corp-name">a sua corporação</span> (responsável pelo tratamento). Para questões técnicas sobre a aplicação: <strong>privacy@cb360.pt</strong></p>
         </div>
         <div class="modal-foot">
           <button class="btn-close" onclick="closeModal('policiesModal')">Fechar</button>
@@ -834,7 +844,7 @@
         <div class="modal-head"><span class="material-icons">description</span>Termos de Uso</div>
         <div class="modal-body">
           <h3>Termos de Uso — CB360</h3>
-          <p><strong>Vigência:</strong> Agosto 2026</p>
+          <p><strong>Vigência:</strong> Dezembro 2026</p>
           <h4>1. Aceitação dos Termos</h4>
           <p>Ao aceder ou utilizar o CB360, o utilizador declara ter lido, compreendido e aceite estes Termos de Uso, bem como a respetiva Política de Privacidade. Caso não concorde, não deverá utilizar a aplicação.</p>
   
@@ -862,7 +872,7 @@
             • Reportar prontamente problemas técnicos, falhas de segurança ou comportamentos indevidos de outros utilizadores
           </p>
           <h4>5. Dados de Localização e Operacionais</h4>
-          <p>Determinadas funcionalidades (como o V-Status) dependem do registo de dados de localização e estado de viaturas. Ao utilizar estas funcionalidades, o utilizador aceita o tratamento destes dados nos termos descritos na Política de Privacidade.</p>
+          <p>Determinadas funcionalidades (como os Estados dos Veículos e as Ocorrências em Curso) dependem do registo do estado das viaturas e da localização das ocorrências. Ao utilizar estas funcionalidades, o utilizador aceita o tratamento destes dados nos termos descritos na Política de Privacidade.</p>
   
           <h4>6. Disponibilidade do Serviço</h4>
           <p>
@@ -897,7 +907,7 @@
         <div class="modal-head"><span class="material-icons">info</span>Sobre o Sistema</div>
         <div class="modal-body">
           <h3>CB360 — Gestão Operacional</h3>
-          <p><strong>Versão:</strong> 2.4.1 &nbsp;·&nbsp; <strong>Build:</strong> 2026.08.06</p>
+          <p><strong>Versão:</strong> <span id="aboutVer">—</span></p>
           <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">apps</span> Funcionalidades Atuais</h4>
           <p>
             • Escalas e Consulta de Serviço<br>
@@ -905,13 +915,14 @@
             • Disponibilidades por calendário (Piquetes · DECIR · SBAS · OPATS · Extras)<br>
             • Pedido de Férias e Pedido de Fardamento<br>
             • Assiduidade com painel de risco de reserva<br>
-            • Composição de Equipas DECIR (1 ECIN · ECIN/ELAC · BCIN)<br>
-            • Gestão de Status de Viaturas (V-Status) com registo no CB360 e notificação push à Central<br>
+            • Composição de Equipas DECIR (1 ECIN · ECIN/ELAC · BCIN) com aviso à Central<br>
+            • Estados dos Veículos com registo no CB360 e aviso à Central<br>
             • Ocorrências em Curso e Relatórios de Ocorrência<br>
             • Equipa de Serviço (FOMIO)<br>
             • Eventos, Documentos e Comunicados internos<br>
             • Avisos METEO (integração IPMA) e Constrangimentos Hospitalares<br>
             • Chat Interno e Notificações Push<br>
+            • Consulta das escalas e do menu principal sem rede<br>
             • Modo Escuro e sincronização multi-dispositivo
           </p>
           <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">build</span> Tecnologias</h4>
@@ -919,33 +930,37 @@
             • Interface Web Responsiva (PWA)<br>
             • Base de Dados em Tempo Real (Supabase)<br>
             • Autenticação segura por corporação (JWT / RLS)<br>
-            • Integração Telegram e Push Notifications<br>
+            • Notificações Push<br>
             • Sincronização Multi-dispositivo
           </p>
           <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">business</span> Para</h4>
-          <p><strong>CB's Algarve</strong> — Corpo de Bombeiros Voluntários</p>
+          <p><strong class="corp-name">A sua corporação de bombeiros</strong></p>
           <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">code</span> Desenvolvimento</h4>
-          <p>Fábio Martins · Grupo CB360 · dev@cb360.pt</p>
-          <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">history</span> Histórico de Versões</h4>
+          <p>Fábio Martins · Sistemas de Informação · Grupo CB360</p>
+          <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">history</span> Novidades Recentes</h4>
           <p>
-            • <strong>v2.4.1</strong> — Design unificado aplicado a Disponibilidades, V-Status e Composição DECIR; melhorias de UX nos calendários e seleção de meses<br>
-            • <strong>v2.4.0</strong> — Reformulação total do V-Status: cards de viaturas, estados INOP/Em Serviço mais claros, popup de quilómetros redesenhado<br>
-            • <strong>v2.3.0</strong> — Novo sistema de Disponibilidades por calendário com bloqueio de meses passados<br>
-            • <strong>v2.2.0</strong> — Trocas de Serviço redesenhadas com pedidos pendentes, aprovação/rejeição e notificações automáticas<br>
-            • <strong>v2.1.0</strong> — Interface mobile otimizada; introdução do design system CB360 (variáveis de cor, tipografia Inter)<br>
-            • <strong>v2.0.0</strong> — Novo design geral da aplicação<br>
-            • <strong>v1.6.0</strong> — Composição de Equipas DECIR (1 ECIN · ECIN/ELAC · BCIN) via Telegram<br>
-            • <strong>v1.5.0</strong> — FOMIO integrado (Equipa de Serviço)<br>
-            • <strong>v1.4.0</strong> — Chat Interno e Notificações Push<br>
-            • <strong>v1.3.0</strong> — Avisos METEO (IPMA) e Constrangimentos Hospitalares<br>
-            • <strong>v1.2.0</strong> — Ocorrências em Curso, Eventos e Relatórios de Ocorrência<br>
-            • <strong>v1.1.0</strong> — Assiduidade com estatísticas e painel de risco<br>
-            • <strong>v1.0.0</strong> — Lançamento: Escalas, autenticação multi-corporação, Documentos e Comunicados
+            • Terminar Sessão no menu ⋮ (sai da conta e desliga as notificações neste aparelho)<br>
+            • Estados dos Veículos: o botão Disponível liberta o veículo<br>
+            • Menu próprio para a conta da Central<br>
+            • Aviso de nova versão e atualização mais rápida com rede fraca<br>
+            • Escalas e menu principal disponíveis sem rede<br>
+            • Avisos da aplicação uniformizados
           </p>
         </div>
         <div class="modal-foot">
           <button class="btn-close" onclick="closeModal('aboutModal')">Fechar</button>
         </div>
+      </div>
+    </div>
+    <div id="logoutModal" class="modal" style="z-index: 1200;">
+      <div class="modal-box" style="max-width: 360px;">
+        <div class="modal-head"><span class="material-icons">logout</span><span>Terminar Sessão</span></div>
+        <div class="modal-body">
+          <span class="material-icons lo-ico">logout</span>
+          <p style="margin: 0 0 6px; font-weight: 700; font-size: 15px;">Terminar sessão?</p>
+          <p style="margin: 0; line-height: 1.5;">Vai sair da conta neste aparelho. Deixa de receber notificações aqui até voltar a entrar.</p>
+        </div>
+        <div class="modal-foot"><button class="btn-cancel" id="logoutCancel">Cancelar</button><button class="btn-close" id="logoutOk">Terminar</button></div>
       </div>
     </div>
     <div id="appMsgModal" class="modal" style="z-index: 1200;">
@@ -1010,16 +1025,10 @@
         <div class="modal-head"><span class="material-icons">call</span>Contacto</div>
         <div class="modal-body">
           <h3>Informações de Contacto</h3>
-          <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">business</span> CB Faro Cruz Lusa</h4>
-          <p>Rua Comandante Francisco Manuel, 7 a 13 · 8000-250 Faro<br>+351 289 803 066 · geral@cbfarocruzlusa.pt</p>
-          <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">support_agent</span> Suporte Técnico</h4>
-          <p>Fábio Martins · suporte@cb360.pt · +351 912 345 678</p>
+          <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">support_agent</span> Fábio Martins | Sistemas de Informação</h4>
+          <p>Rua Batista Pinto, 19<br>919 568 277<br>suporte@cb360.pt · Seg–Sex 9h–18h</p>
           <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">emergency</span> Emergência</h4>
           <p style="font-size:26px; font-weight:700; color:var(--red);">112</p>
-          <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">schedule</span> Horários</h4>
-          <p>Quartel: 24h/7 dias · Suporte: Seg–Sex 9h–18h</p>
-          <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">public</span> Redes Sociais</h4>
-          <p>@CBFaroCruzLusa</p>
         </div>
         <div class="modal-foot">
           <button class="btn-close" onclick="closeModal('contactModal')">Fechar</button>
@@ -2193,6 +2202,35 @@
           document.documentElement.classList.add('dark');
         }
       }
+      /* ===================== TERMINAR SESSÃO (menu ⋮) =====================
+         1) tira as notificações deste aparelho (registo no servidor + inscrição no telemóvel) — tem de ser antes de apagar o token
+         2) o shell apaga a sessão e os dados guardados deste utilizador e volta ao login (__cbLogout) */
+      function askLogout() {
+        document.getElementById('menuDropdown')?.classList.remove('open');
+        const m = document.getElementById('logoutModal'), ok = document.getElementById('logoutOk');
+        ok.disabled = false; ok.textContent = 'Terminar';
+        m.classList.add('show');
+        document.getElementById('logoutCancel').onclick = () => m.classList.remove('show');
+        m.onclick = e => { if (e.target === m) m.classList.remove('show'); };
+        ok.onclick = doLogout;
+      }
+      async function doLogout() {
+        const ok = document.getElementById('logoutOk');
+        ok.disabled = true; ok.textContent = 'A terminar…';
+        try {
+          const swc = (window.parent && window.parent !== window && window.parent.navigator.serviceWorker) || navigator.serviceWorker;
+          const reg = swc ? await Promise.race([swc.ready, new Promise(res => setTimeout(() => res(null), 4000))]) : null;
+          const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
+          if (sub) {
+            await Promise.race([fetch(`${SUPABASE_URL}/rest/v1/user_push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}`, {method: 'DELETE', headers: getSupabaseHeaders()}),
+                                new Promise(res => setTimeout(res, 5000))]).catch(() => {});
+            await sub.unsubscribe().catch(() => {});
+          }
+        } catch (e) { console.warn('Terminar sessão (notificações):', e); }
+        if (window.parent && window.parent.__cbLogout) return window.parent.__cbLogout();
+        ['authToken', 'currentCorpOperNr', 'currentCorpNint', 'currentNInt', 'currentUserName', 'currentUserDisplay', 'isMasterUser'].forEach(k => { localStorage.removeItem(k); sessionStorage.removeItem(k); });
+        __go('index.html');
+      }
       function toggleMenu() {
         const dropdown = document.getElementById('menuDropdown');
         if (!dropdown) return;
@@ -2222,9 +2260,26 @@
           document.body.style.overflow = 'auto';
         }
       }
-      function showPolicies() { showModal('policiesModal'); toggleMenu(); }
-      function showTerms() { showModal('termsModal'); toggleMenu(); }
-      function showAbout() { showModal('aboutModal'); toggleMenu(); }
+      /* Privacidade, Termos e Sobre: nome da corporação de quem entrou (corporation_data); versão real da app */
+      let corpInfoP = null;
+      function loadCorpInfo() {
+        if (!corpInfoP) corpInfoP = fetch(`${SUPABASE_URL}/rest/v1/corporation_data?select=corporation,cb_name&corp_oper_nr=eq.${getCorpPadded()}&limit=1`, {headers: getSupabaseHeaders()})
+          .then(r => r.ok ? r.json() : []).then(d => d[0] || null).catch(() => { corpInfoP = null; return null; });
+        return corpInfoP;
+      }
+      async function fillCorpInfo() {
+        try {
+          const v = (parent.CB360_BUILD || '').split(' - '), d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v[1] || '');
+          const av = document.getElementById('aboutVer');
+          if (av && v[0]) av.textContent = `${v[0]}${d ? ` · ${d[3]}-${d[2]}-${d[1]}` : ''}`;
+        } catch (e) {}
+        const c = await loadCorpInfo();
+        const name = c && String(c.corporation || c.cb_name || '').trim();
+        if (name) document.querySelectorAll('.corp-name').forEach(el => { el.textContent = name; });
+      }
+      function showPolicies() { fillCorpInfo(); showModal('policiesModal'); toggleMenu(); }
+      function showTerms() { fillCorpInfo(); showModal('termsModal'); toggleMenu(); }
+      function showAbout() { fillCorpInfo(); showModal('aboutModal'); toggleMenu(); }
       function showContact() { showModal('contactModal'); toggleMenu(); }
       function showNotifHelp() { showModal('notifHelpModal'); toggleMenu(); updateNotifHelpStatus(); }
       function updateNotifHelpStatus() {
@@ -19266,7 +19321,8 @@
         }
       }
       async function updateVehicleStatus(vehicle, action) {
-        const finalStatus = action === 'Chegada Und.' ? 'Disponível' : 'Em Serviço';
+        /* Chegada Und. e Disponível libertam o veículo (o tipo de serviço é limpo pela base de dados, SQL 138); o resto fica "Em Serviço" */
+        const finalStatus = (action === 'Chegada Und.' || action === 'Disponível') ? 'Disponível' : 'Em Serviço';
         const corp = getCorpPadded();
         try {
           const res = await fetch(
@@ -38447,7 +38503,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.47 - 2026-12-19 - Central: menu da Central decidido pelo token antes de qualquer pedido';
+  window.CB360_BUILD='v23.48 - 2026-12-21 - Disponível liberta o veículo; Terminar Sessão; Privacidade/Termos/Sobre/Contacto com os dados da corporação';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
@@ -38481,6 +38537,22 @@
     ['authToken','currentCorpOperNr','currentCorpNint','currentNInt','currentUserName','currentUserDisplay','isMasterUser']
       .forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});
   }
+  /* Terminar Sessão (menu ⋮ da MainPage): apaga a sessão e o que é deste utilizador neste aparelho e volta ao login.
+     Fica: tema, logótipo da corporação e o utilizador do "Manter sessão iniciada" (só o nome). */
+  var LOGOUT_KEYS=['geostat-vehicle-6','viewed_documents','viewed_communications','cb360_push_off','cbWmName'];
+  var LOGOUT_PREFIX=['draft_','cb360_user_photo_','cb360_user_name_'];
+  window.__cbLogout=function(){
+    clearSession();
+    try{ offPurge(); localStorage.removeItem(OFF_OWN); }catch(_){}
+    try{
+      LOGOUT_KEYS.forEach(function(k){localStorage.removeItem(k);});
+      for(var i=localStorage.length-1;i>=0;i--){ var k=localStorage.key(i);
+        if(k&&LOGOUT_PREFIX.some(function(p){return k.indexOf(p)===0;})) localStorage.removeItem(k); }
+      sessionStorage.clear();
+    }catch(_){}
+    window.__cbToast&&window.__cbToast('Sessão terminada neste aparelho.','success');
+    window.__cbGo('index.html');
+  };
   /* ===== Inativos com exceção (reg_elems.allow_inactive_access) =====
      Entram na app, mas não marcam disponibilidades (Piquetes, Extras, DECIR, SBA, OPAT)
      nem pedem férias de voluntariado, nem consultam as escalas de voluntariado.
