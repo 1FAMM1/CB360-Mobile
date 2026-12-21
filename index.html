@@ -717,9 +717,10 @@
             <div>Avisos METEO</div>
             <span class="bdg">0</span>
           </button>          
-          <button class="mbtn" data-module="danger_analytics" onclick="selBtn(this); setTimeout(()=> __go('DangerAnalytics.html'), 100)">
+          <button id="riskBtn" class="mbtn" data-module="danger_analytics" onclick="selBtn(this); setTimeout(()=> __go('DangerAnalytics.html'), 100)">
             <span class="material-icons">thermostat</span>
             <div>Análise de Risco</div>
+            <span class="bdg">0</span>
           </button>
           <button id="hospadv" class="mbtn" data-module="hospital_restrictions" onclick="selBtn(this); setTimeout(()=> __go('NoHospital.html'), 100)">
             <span class="material-icons">local_hospital</span>
@@ -2495,6 +2496,23 @@
         }
       }
       /* ========================= REPORTS LOADING ========================= */
+      /* ===================== ANÁLISE DE RISCO: estados de prontidão acima de EPN =====================
+         Estados: EPN, EPE I, EPE II, EPE III, EPE IV. Conta os EPE I–IV (EPN é o normal). */
+      const RISK_EPE_TYPES = ['epe-decir', 'epe-diops', 'epe-nrbq', 'epe-diracaero'];
+      const RISK_EPE_ON = /^EPE (I|II|III|IV)$/;
+      async function updateRiskBadge() {
+        const corpOperNr = getCorp();
+        const badge = document.querySelector('#riskBtn .bdg');
+        if (!badge) return;
+        if (!corpOperNr) { badge.textContent = '0'; return; }
+        try {
+          const data = await sbList(`${SUPABASE_URL}/rest/v1/epe_status?select=epe_type,epe&corp_oper_nr=eq.${encodeURIComponent(corpOperNr)}`);
+          badge.textContent = `${data.filter(r => RISK_EPE_TYPES.includes(r.epe_type) && RISK_EPE_ON.test(String(r.epe || '').trim().toUpperCase())).length}`;
+        } catch (err) {
+          console.error('Erro ao buscar estados de prontidão:', err);
+          badge.textContent = '!';
+        }
+      }
       async function updateOccurrenceReportsBadge() {
         const corpOperNr = getCorp();
         const nInt = getNInt();
@@ -2636,6 +2654,7 @@
         updateEventsBadge();
         updateOccurrenceReportsBadge();
         updateComunicatesBadge();
+        updateRiskBadge();
         countIPMAWarningsFromSite();
         updateNohospitalBadge();
         updateChatBadge();
@@ -2646,6 +2665,7 @@
         setInterval(whenVisible(updateEventsBadge), 30000);
         setInterval(whenVisible(updateOccurrenceReportsBadge), 30000);
         setInterval(whenVisible(updateComunicatesBadge), 30000);
+        setInterval(whenVisible(updateRiskBadge), 60000);
         setInterval(whenVisible(countIPMAWarningsFromSite), 10 * 60 * 1000);
         setInterval(whenVisible(updateNohospitalBadge), 30000);
         setInterval(whenVisible(updateChatBadge), 30000);
@@ -2653,7 +2673,7 @@
         document.addEventListener('visibilitychange', () => {
           if (document.hidden) return;
           updateSwapsBadge(); updateOccurrencesBadge(); updateEventsBadge(); updateOccurrenceReportsBadge(); 
-          updateComunicatesBadge(); updateNohospitalBadge(); updateChatBadge(); checkRealNotifications();
+          updateComunicatesBadge(); updateRiskBadge(); updateNohospitalBadge(); updateChatBadge(); checkRealNotifications();
         });
         const buttons = document.querySelectorAll('.mbtn');
         buttons.forEach((button, index) => {
@@ -17987,7 +18007,7 @@
       const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqa2JvZGZxc3Zja3ZuaGp3bWhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDgxNjM3NjQsImV4cCI6MjA2MzczOTc2NH0.jX5OPZkz1JSSwrahCoFzqGYw8tYkgE8isbn12uP43-0';
       const RISK_API = 'https://cb-360-app.vercel.app/api/ipmaFireRisk';
       const EPE_TYPES = [{type: 'epe-decir', name: 'DECIR'}, {type: 'epe-diops', name: 'DIOPS'}, {type: 'epe-nrbq', name: 'DIONRBQ'}, {type: 'epe-diracaero', name: 'DIRACAERO'}];
-      const EPE_CLASS = {'EPN': 0, 'EPE NORMAL': 0, 'MONITORIZAÇÃO': 0, 'EPE I': 1, 'NÍVEL I': 1, 'EPE II': 2, 'NÍVEL II': 2, 'EPE III': 3, 'NÍVEL III': 3, 'EPE IV': 4, 'NÍVEL IV': 4};
+      const EPE_CLASS = {'EPN': 0, 'EPE I': 1, 'EPE II': 2, 'EPE III': 3, 'EPE IV': 4};
       const LEVEL_COLORS = ['#4a9a2f', '#e0c800', '#f08a1c', '#d4262c', '#7a1f3a'];
       const LEVEL_TEXT = ['#3d8a24', '#a68f00', '#d87412', '#c62828', '#9c2b4d'];   /* versões mais escuras para o texto se ler no fundo claro */
       const LOC = {council: '', district: '', city: '', lat: null, lng: null};
@@ -38503,7 +38523,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.48 - 2026-12-21 - Disponível liberta o veículo; Terminar Sessão; Privacidade/Termos/Sobre/Contacto com os dados da corporação';
+  window.CB360_BUILD='v23.48 - 2026-12-21 - Disponível liberta o veículo; Terminar Sessão; Privacidade/Termos/Sobre/Contacto revistos; badge na Análise de Risco';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
