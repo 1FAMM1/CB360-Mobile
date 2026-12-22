@@ -18717,7 +18717,9 @@
       .req-it .material-icons {font-size: 17px; color: var(--txt-2);}
       .req-it b {flex: 1; font-weight: 700;}
       .req-it span.s {font-size: 11.5px; color: var(--txt-2); font-weight: 600;}
-      .req-it.back span.s {color: #16a34a;}
+      .req-it span.s {display: flex; flex-direction: column; align-items: flex-end; gap: 1px; text-align: right;}
+      .req-it .rc {color: var(--txt-2);}
+      .req-it .dv {color: #16a34a;}
       .req-note {margin-top: 8px; font-size: 13px; background: var(--surface-2); border-left: 3px solid var(--blue); border-radius: 6px; padding: 6px 9px; color: var(--txt-1);}
       .req-note small {display: block; font-size: 10.5px; color: var(--txt-3); margin-top: 2px;}
       .req-new {position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--footer-h) + 14px); width: calc(100% - 32px); max-width: 548px; z-index: 900;
@@ -18852,7 +18854,7 @@
             <div class="req-top"><span class="req-ttl"><span class="material-icons">assignment</span>PEDIDO</span><span class="req-time">${when(q.created_at)}</span></div>
             <div class="req-lines">${keys.length ? `<b>Chaves:</b> ${keys.join(', ')}` : ''}${keys.length && qty.length ? '<br>' : ''}${qty.join(' · ')}</div>
             ${items.length ? `<div class="req-items">${items.map(it => `<div class="req-it${it.returned_at ? ' back' : ''}"><span class="material-icons">${KIND_ICON[it.kind] || 'inventory_2'}</span><b>${esc(itemName(it))}</b>
-              <span class="s">${it.returned_at ? `✔ devolvido ${when(it.returned_at)}` : `entregue ${when(it.delivered_at)}`}</span></div>`).join('')}</div>` : ''}
+              <span class="s"><span class="rc">Recebido ${when(it.delivered_at)}</span>${it.returned_at ? `<span class="dv">✔ Devolvido ${when(it.returned_at)}</span>` : ''}</span></div>`).join('')}</div>` : ''}
             ${q.status === 'recusado' && q.refuse_motive ? `<div class="req-note">Recusado: ${esc(q.refuse_motive)}<small>Central · ${when(q.refused_at)}</small></div>` : ''}
             ${q.note ? `<div class="req-note">${esc(q.note)}<small>Central · ${when(q.note_at)}</small></div>` : ''}
             <span class="req-badge b-${esc(q.status)}">${STATUS[q.status] || esc(q.status)}</span>
