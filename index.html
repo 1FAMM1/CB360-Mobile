@@ -18732,6 +18732,9 @@
       .req-sec-t {font-size: 12px; font-weight: 800; color: var(--red); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;}
       .req-sec-t i {font-style: normal; color: var(--txt-3); font-weight: 600; text-transform: none; letter-spacing: 0;}
       .veh-grid {display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;}
+      .veh-grid.keys {grid-template-columns: repeat(3, 1fr);}
+      .veh-sub {font-size: 11px; font-weight: 800; color: var(--txt-2); letter-spacing: .4px; text-transform: uppercase; margin: 10px 0 6px;}
+      .veh-sub:first-child {margin-top: 0;}
       .veh-b {border: 1.5px solid var(--border); background: var(--surface-2); color: var(--txt-1); border-radius: 12px; padding: 10px 2px; text-align: center; font-weight: 800; font-size: 11.5px; cursor: pointer; font-family: inherit; user-select: none;}
       .veh-b.on {border-color: var(--red); background: var(--red-light); color: var(--red);}
       .veh-b:disabled {opacity: .35; cursor: default; text-decoration: line-through;}
@@ -18769,7 +18772,7 @@
     <div class="req-ov" id="reqOv">
       <div class="req-sheet">
         <h3><span class="material-icons" style="color:var(--red)">assignment</span>Novo pedido à Central</h3>
-        <div class="req-sec"><div class="req-sec-t"><span class="material-icons" style="font-size:16px">vpn_key</span>Chaves <i>· toque para escolher</i></div><div class="veh-grid" id="vehGrid"></div></div>
+        <div class="req-sec"><div class="req-sec-t"><span class="material-icons" style="font-size:16px">vpn_key</span>Chaves <i>· toque para escolher</i></div><div id="vehGrid"></div></div>
         <div class="req-sec" id="radSec"></div>
         <div class="req-acts"><button class="btn-ghost" id="reqCancel">Cancelar</button><button class="btn-red" id="reqSend"><span class="material-icons" style="font-size:18px">send</span>Enviar pedido</button></div>
       </div>
@@ -18858,16 +18861,23 @@
         if (atBottom || !box.dataset.done) { box.parentElement.scrollTop = box.parentElement.scrollHeight; box.dataset.done = '1'; }
       }
       /* ===================== NOVO PEDIDO ===================== */
-      let vehicles = [], picked = new Set();
+      /* chaves: os veículos (vehicle_status) + as outras chaves da corporação, por grupo (reg_material_keys, SQL 142) */
+      let vehicles = [], keys = [], picked = new Set();
       async function loadVehicles() {
-        try {
-          const r = await fetch(`${SUPABASE_URL}/rest/v1/vehicle_status?select=vehicle,is_inop,vehic_id&corp_oper_nr=eq.${encodeURIComponent(getCorp())}&order=vehic_id.asc`, {headers: getSupabaseHeaders()});
-          vehicles = r.ok ? (await r.json()).filter(v => v.vehicle) : [];
-        } catch (e) { console.error('Veículos:', e); vehicles = []; }
+        const c = encodeURIComponent(getCorp());
+        const [rv, rk] = await Promise.all([
+          fetch(`${SUPABASE_URL}/rest/v1/vehicle_status?select=vehicle,is_inop,vehic_id&corp_oper_nr=eq.${c}&order=vehic_id.asc`, {headers: getSupabaseHeaders()}).catch(() => null),
+          fetch(`${SUPABASE_URL}/rest/v1/reg_material_keys?select=name,group_name,sort_order&corp_oper_nr=eq.${c}&active=is.true&order=group_name.asc,sort_order.asc,name.asc`, {headers: getSupabaseHeaders()}).catch(() => null)]);
+        try { vehicles = rv && rv.ok ? (await rv.json()).filter(v => v.vehicle) : []; } catch (e) { vehicles = []; }
+        try { keys = rk && rk.ok ? (await rk.json()).filter(k => k.name) : []; } catch (e) { keys = []; }
       }
       function renderSheet() {
-        $('vehGrid').innerHTML = vehicles.length ? vehicles.map(v => `<button type="button" class="veh-b${picked.has(v.vehicle) ? ' on' : ''}" data-v="${esc(v.vehicle)}"${v.is_inop ? ' disabled title="Veículo INOP"' : ''}>${esc(v.vehicle)}</button>`).join('')
-          : '<div style="grid-column:1/-1;font-size:13px;color:var(--txt-2)">Sem veículos.</div>';
+        const btn = (label, dis) => `<button type="button" class="veh-b${picked.has(label) ? ' on' : ''}" data-v="${esc(label)}"${dis ? ' disabled title="Veículo INOP"' : ''}>${esc(label)}</button>`;
+        const groups = [...new Set(keys.map(k => k.group_name || 'Instalações'))];
+        const showSub = groups.length > 0;
+        $('vehGrid').innerHTML = (vehicles.length ? `${showSub ? '<div class="veh-sub">Veículos</div>' : ''}<div class="veh-grid">${vehicles.map(v => btn(v.vehicle, v.is_inop)).join('')}</div>` : '')
+          + groups.map(g => `<div class="veh-sub">${esc(g)}</div><div class="veh-grid keys">${keys.filter(k => (k.group_name || 'Instalações') === g).map(k => btn(k.name, false)).join('')}</div>`).join('')
+          || '<div style="font-size:13px;color:var(--txt-2)">Sem chaves.</div>';
         $('radSec').innerHTML = '<div class="req-sec-t"><span class="material-icons" style="font-size:16px">settings_input_antenna</span>Rádios <i>· a Central indica os números</i></div>' +
           QTY_KINDS.map(k => `<div class="rad-row"><div class="rad-l"><span class="material-icons">${k.icon}</span>${esc(k.label)}</div>
             <div class="qty"><button type="button" data-k="${k.kind}" data-d="-1">−</button><input type="number" inputmode="numeric" min="0" max="20" value="0" id="q_${k.kind}"><button type="button" data-k="${k.kind}" data-d="1">+</button></div></div>`).join('');
@@ -18888,7 +18898,7 @@
       });
       async function openSheet() {
         picked = new Set();
-        if (!vehicles.length) await loadVehicles();
+        await loadVehicles();
         renderSheet();
         $('reqOv').classList.add('show');
       }
@@ -18897,7 +18907,7 @@
       $('reqCancel').onclick = closeSheet;
       $('reqOv').addEventListener('click', e => { if (e.target === $('reqOv')) closeSheet(); });
       function buildLines() {
-        const lines = vehicles.filter(v => picked.has(v.vehicle)).map(v => ({kind: 'chave', label: v.vehicle, qty: 1}));
+        const lines = vehicles.map(v => v.vehicle).concat(keys.map(k => k.name)).filter((l, i, a) => picked.has(l) && a.indexOf(l) === i).map(l => ({kind: 'chave', label: l, qty: 1}));
         QTY_KINDS.forEach(k => { const q = qtyOf(k.kind); if (q > 0) lines.push({kind: k.kind, label: k.label, qty: q}); });
         return lines;
       }
@@ -38892,7 +38902,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.49 - 2026-12-22 - Pedidos de material à Central (chaves e rádios) no Chat Interno';
+  window.CB360_BUILD='v23.50 - 2026-12-22 - Pedidos: outras chaves além dos veículos (Instalações…)';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
