@@ -18607,6 +18607,345 @@
   </body>
   </html>
 </script>
+<script type="text/x-cb360" data-page="Pedidos"><!DOCTYPE html>
+  <html lang="pt-PT" style="background-color: #0f1117;">
+  <head>
+    <\script>
+      (function() {
+        try {
+          if (localStorage.getItem('sgo-theme') === 'dark') {
+            document.documentElement.classList.add('dark-mode');
+          }
+        } catch (e) {}
+      })();
+    <\/script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="CB360 Mobile">
+    <meta name="theme-color" content="#0f1117">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/icon?family=Material+Icons" onload="this.onload=null;this.rel='stylesheet'">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+    </noscript>
+    <title>CB360 - Pedidos</title>
+    <style>
+      @view-transition {navigation: auto;}
+      /* ============================================================
+      VARIABLES
+      ============================================================ */
+      :root {--red: #c62828; --red-dark: #8b0000; --red-light: rgba(198, 40, 40, 0.10); --red-icon: #c62828; --bg: #f4f3f1; --surface: #dddddd; --surface-2: #edecea;
+             --border: rgba(0, 0, 0, 0.07); --txt-1: #1c1b1a; --txt-2: #5c5651; --txt-3: #9a928c; --sh-sm: 0 1px 3px rgba(0,0,0,0.07), 0 1px 2px rgba(0,0,0,0.04);
+             --sh-md: 0 4px 12px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04); --sh-lg: 0 8px 24px rgba(0,0,0,0.10), 0 2px 8px rgba(0,0,0,0.05);
+             --header-h: 60px; --footer-h: 50px; --r-sm: 12px; --r-md: 15px; --r-lg: 20px; --ease: 0.2s cubic-bezier(0.4, 0, 0.2, 1); --blue: #0282fa;
+             --level-green: #2e9e46; --level-red: #e02020; --level-red-dark: #a10e0e;}
+      ::view-transition-old(root), ::view-transition-new(root) {animation-duration: 0.5s;}
+      .header, .footer {view-transition-name: none;}
+      /* ============================================================
+      DARK MODE
+      ============================================================ */
+      .dark-mode {--bg: #141312; --surface: #1f1e1c; --surface-2: #2a2826; --border: rgba(255, 255, 255, 0.07); --txt-1: #f0ede8; --txt-2: #a09890; --txt-3: #5a5450; --sh-sm: 0 1px 3px rgba(0,0,0,0.30); --sh-md: 0 4px 12px rgba(0,0,0,0.40); --sh-lg: 0 8px 24px rgba(0,0,0,0.50); --red-light: rgba(198, 40, 40, 0.14); --blue: #6cb8ff;}
+      /* ============================================================
+      RESET & BASE
+      ============================================================ */
+      html {scrollbar-width: none; background: var(--red-dark);}
+      * {margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;}
+      body {font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--txt-1); height: 100dvh; overflow: hidden; display: flex; flex-direction: column; user-select: none; transition: background var(--ease), color var(--ease);}
+      /* ============================================================
+      HEADER
+      ============================================================ */
+      .header {position: fixed; top: 0; left: 0; right: 0; height: var(--header-h); background: linear-gradient(to right, var(--red-dark), var(--red)); display: flex; align-items: center; justify-content: center; z-index: 1000; box-shadow: 0 2px 8px rgba(0,0,0,0.20);}
+      .header-logo {position: absolute; left: 14px; height: 50px; border-radius: 6px;}
+      .header-center {display: flex; flex-direction: column; align-items: center; gap: 1px;}
+      .header-title {display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 700; letter-spacing: 1.5px; color: #fff;}
+      .header-title .material-icons {font-size: 1.1em;}
+      .header-sub {font-size: 10px; font-weight: 500; letter-spacing: 1.5px; color: rgba(255,255,255,0.75); text-transform: uppercase;}
+      /* ============================================================
+      MAIN CONTENT
+      ============================================================ */
+      .main-content {flex: 1; width: 100%; max-width: 700px; margin: 0 auto; overflow-y: auto; overflow-x: hidden; padding: calc(var(--header-h) + 16px) 16px calc(var(--footer-h) + 75px); display: flex; flex-direction: column; align-items: center; background: var(--bg); scrollbar-width: none; transition: background var(--ease);}
+      .main-content::-webkit-scrollbar {display: none;}
+      /* ============================================================
+      HOSPITAL CARDS
+      ============================================================ */
+      .loading-msg {display: flex; align-items: center; gap: 8px; color: var(--txt-2); font-weight: 600; font-size: 14px; padding: 30px 0;}
+      .loading-msg .material-icons {animation: spin 1s linear infinite;}
+      @keyframes spin {to {transform: rotate(360deg);}}
+      /* ============================================================
+      FOOTER
+      ============================================================ */
+      .footer {position: fixed; bottom: 0; left: 0; right: 0; height: var(--footer-h); background: linear-gradient(to right, var(--red-dark), var(--red)); display: flex; align-items: center; justify-content: center; box-shadow: 0 -2px 8px rgba(0,0,0,0.18); z-index: 1000; transition: background var(--ease);}
+      .footer-content {text-align: center;}
+      .powered-by {font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.85);}
+      .footer-year {font-size: 9px; color: rgba(255,255,255,0.45); margin-top: 1px;}
+      .footer strong {color: inherit;}
+      /* ============================================================
+      RESPONSIVE
+      ============================================================ */
+      @media (max-width: 480px) {
+        .header-title {font-size: 16px;}
+        .main-content {padding-left: 12px; padding-right: 12px;}
+      }
+      @media (min-width: 769px) {
+        .main-content {max-width: 700px;}
+      }
+      /* ============================================================
+      PEDIDOS (SQL 139): chaves, rádios… à Central
+      ============================================================ */
+      #req-list {display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 580px;}
+      .req-empty {text-align: center; color: var(--txt-2); font-size: 14px; padding: 40px 10px; line-height: 1.5;}
+      .req-empty .material-icons {font-size: 46px; color: var(--txt-3); display: block; margin: 0 auto 8px;}
+      .req-card {background: var(--surface); border: 1px solid var(--border); border-left: 5px solid #eab308; border-radius: var(--r-md); box-shadow: var(--sh-sm); padding: 12px 14px;}
+      .req-card.st-entregue {border-left-color: #16a34a;} .req-card.st-parcial {border-left-color: #f97316;}
+      .req-card.st-devolvido {border-left-color: #6366f1; opacity: .85;} .req-card.st-recusado {border-left-color: #dc2626; opacity: .85;}
+      .req-top {display: flex; align-items: center; gap: 8px; justify-content: space-between;}
+      .req-ttl {display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 12.5px; color: var(--red); letter-spacing: .4px;}
+      .req-ttl .material-icons {font-size: 18px;}
+      .req-time {font-size: 11px; color: var(--txt-3); font-weight: 600;}
+      .req-lines {font-size: 14px; margin-top: 6px; line-height: 1.5; color: var(--txt-1);}
+      .req-badge {display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 9px; border-radius: 10px; margin-top: 8px; letter-spacing: .3px;}
+      .b-pendente {background: #fff4d6; color: #a16207;} .b-entregue {background: #dcfce7; color: #166534;} .b-parcial {background: #ffedd5; color: #c2410c;}
+      .b-devolvido {background: #e0e7ff; color: #3730a3;} .b-recusado {background: #fee2e2; color: #991b1b;}
+      .dark-mode .b-pendente {background: rgba(234,179,8,.18); color: #facc15;} .dark-mode .b-entregue {background: rgba(22,163,74,.2); color: #4ade80;}
+      .dark-mode .b-parcial {background: rgba(249,115,22,.2); color: #fb923c;} .dark-mode .b-devolvido {background: rgba(99,102,241,.22); color: #a5b4fc;}
+      .dark-mode .b-recusado {background: rgba(220,38,38,.22); color: #f87171;}
+      .req-items {display: flex; flex-direction: column; gap: 4px; margin-top: 8px;}
+      .req-it {display: flex; align-items: center; gap: 8px; font-size: 13px; background: var(--surface-2); border-radius: 8px; padding: 6px 9px;}
+      .req-it .material-icons {font-size: 17px; color: var(--txt-2);}
+      .req-it b {flex: 1; font-weight: 700;}
+      .req-it span.s {font-size: 11.5px; color: var(--txt-2); font-weight: 600;}
+      .req-it.back span.s {color: #16a34a;}
+      .req-note {margin-top: 8px; font-size: 13px; background: var(--surface-2); border-left: 3px solid var(--blue); border-radius: 6px; padding: 6px 9px; color: var(--txt-1);}
+      .req-note small {display: block; font-size: 10.5px; color: var(--txt-3); margin-top: 2px;}
+      .req-new {position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--footer-h) + 14px); width: calc(100% - 32px); max-width: 548px; z-index: 900;
+                background: linear-gradient(to right, var(--red-dark), var(--red)); color: #fff; border: 0; border-radius: 50px; padding: 14px; font-weight: 800; font-size: 14px;
+                letter-spacing: .5px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: var(--sh-lg); cursor: pointer; font-family: inherit;}
+      /* folha do novo pedido */
+      .req-ov {position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 2000; display: none; align-items: flex-end; justify-content: center;}
+      .req-ov.show {display: flex;}
+      .req-sheet {width: 100%; max-width: 600px; max-height: 88dvh; overflow-y: auto; background: var(--bg); border-radius: 20px 20px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));}
+      .req-sheet h3 {font-size: 16px; font-weight: 800; color: var(--txt-1); display: flex; align-items: center; gap: 8px; margin-bottom: 12px;}
+      .req-sec {background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px; margin-bottom: 12px;}
+      .req-sec-t {font-size: 12px; font-weight: 800; color: var(--red); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 6px;}
+      .req-sec-t i {font-style: normal; color: var(--txt-3); font-weight: 600; text-transform: none; letter-spacing: 0;}
+      .veh-grid {display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;}
+      .veh-b {border: 1.5px solid var(--border); background: var(--surface-2); color: var(--txt-1); border-radius: 12px; padding: 10px 2px; text-align: center; font-weight: 800; font-size: 11.5px; cursor: pointer; font-family: inherit; user-select: none;}
+      .veh-b.on {border-color: var(--red); background: var(--red-light); color: var(--red);}
+      .veh-b:disabled {opacity: .35; cursor: default; text-decoration: line-through;}
+      .rad-row {display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0;}
+      .rad-row + .rad-row {border-top: 1px solid var(--border);}
+      .rad-l {display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; color: var(--txt-1);}
+      .rad-l .material-icons {color: var(--red); background: var(--red-light); border-radius: 10px; padding: 6px; font-size: 20px;}
+      .qty {display: flex; align-items: center; border: 1.5px solid var(--border); border-radius: 12px; overflow: hidden;}
+      .qty button {border: 0; background: var(--surface-2); width: 36px; height: 36px; font-size: 19px; font-weight: 700; color: var(--red); cursor: pointer; font-family: inherit;}
+      .qty input {width: 44px; height: 36px; border: 0; text-align: center; font-weight: 800; font-size: 15px; background: var(--surface); color: var(--txt-1); font-family: inherit; -moz-appearance: textfield;}
+      .qty input::-webkit-outer-spin-button, .qty input::-webkit-inner-spin-button {-webkit-appearance: none; margin: 0;}
+      .req-acts {display: flex; gap: 10px;}
+      .req-acts button {flex: 1; border-radius: 50px; padding: 13px; font-weight: 800; font-size: 14px; cursor: pointer; font-family: inherit;}
+      .btn-ghost {background: transparent; border: 1.5px solid var(--border); color: var(--txt-1);}
+      .btn-red {background: linear-gradient(to right, var(--red-dark), var(--red)); border: 0; color: #fff; display: flex; align-items: center; justify-content: center; gap: 6px;}
+      .btn-red:disabled {opacity: .6;}
+      .req-dlg {background: var(--surface); color: var(--txt-1); border-radius: 18px; width: 86%; max-width: 360px; padding: 20px; text-align: center; margin: auto;}
+      .req-dlg .material-icons.big {font-size: 40px; color: #f59e0b;}
+      .req-dlg p {font-size: 14px; line-height: 1.45; margin: 8px 0 16px; color: var(--txt-2);}
+      .req-dlg p b {color: var(--txt-1);}
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <img id="corpLogo" class="header-logo" alt="" style="display:none;" onerror="this.style.display='none';" onload="this.style.display='block';">
+      <div class="header-center">
+        <span class="header-title">PEDIDOS</span>
+        <span class="header-sub">Pedidos de material à Central</span>
+      </div>
+    </header>
+    <div class="main-content">
+      <div id="req-list"><div class="loading-msg"><span class="material-icons">autorenew</span>A carregar…</div></div>
+    </div>
+    <button class="req-new" id="reqNewBtn"><span class="material-icons">add</span>NOVO PEDIDO</button>
+    <div class="req-ov" id="reqOv">
+      <div class="req-sheet">
+        <h3><span class="material-icons" style="color:var(--red)">assignment</span>Novo pedido à Central</h3>
+        <div class="req-sec"><div class="req-sec-t"><span class="material-icons" style="font-size:16px">vpn_key</span>Chaves <i>· toque para escolher</i></div><div class="veh-grid" id="vehGrid"></div></div>
+        <div class="req-sec" id="radSec"></div>
+        <div class="req-acts"><button class="btn-ghost" id="reqCancel">Cancelar</button><button class="btn-red" id="reqSend"><span class="material-icons" style="font-size:18px">send</span>Enviar pedido</button></div>
+      </div>
+    </div>
+    <div class="req-ov" id="reqDup" style="align-items:center">
+      <div class="req-dlg"><span class="material-icons big">warning</span><p id="reqDupTxt"></p>
+        <div class="req-acts"><button class="btn-ghost" id="reqDupNo">Voltar</button><button class="btn-red" id="reqDupYes">Enviar mesmo assim</button></div></div>
+    </div>
+    <footer class="footer">
+      <div class="footer-content">
+        <div class="powered-by">Powered by Fábio Martins · Sistemas de Informação · Grupo CB360</div>
+        <div class="footer-year">© 2023–<span id="footerYear"></span> · Sistema CB360 Mobile</div>
+      </div>
+    </footer>
+    <\script>
+      /* ===================== SUPABASE CONFIGURATION ====================== */
+      const SUPABASE_URL = 'https://rjkbodfqsvckvnhjwmhg.supabase.co';
+      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJqa2JvZGZxc3Zja3ZuaGp3bWhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDgxNjM3NjQsImV4cCI6MjA2MzczOTc2NH0.jX5OPZkz1JSSwrahCoFzqGYw8tYkgE8isbn12uP43-0';
+      function getCorp() {return localStorage.getItem("currentCorpOperNr");}
+      function getNInt() {return localStorage.getItem("currentCorpNint");}
+      function getSupabaseHeaders(options = {}) {
+        const headers = {'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${localStorage.getItem("authToken")}`, 'Content-Type': 'application/json',
+                         'x-my-corpo': getCorp(), 'x-my-nint': getNInt()};
+        if (options.returnRepresentation) headers['Prefer'] = 'return=representation';
+        return headers;
+      }
+      const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+      const toast = (m, t) => (window.parent && window.parent.__cbToast ? window.parent.__cbToast(m, t) : console.log(m));
+      const $ = id => document.getElementById(id);
+      $('footerYear').textContent = new Date().getFullYear();
+      try { const lg = localStorage.getItem('cached_logo_url'); if (lg) $('corpLogo').src = lg; } catch (_) {}
+      /* ===================== O QUE SE PODE PEDIR =====================
+         chaves: um botão por veículo (vehicle_status); rádios: quantidade (a Central indica os números ao entregar).
+         Para acrescentar outro material no futuro, basta juntar aqui (a tabela guarda {kind, label, qty}). */
+      const QTY_KINDS = [
+        {kind: 'siresp', label: 'Rádio SIRESP', icon: 'settings_input_antenna'},
+        {kind: 'manobra', label: 'Rádio Manobra', icon: 'radio'}
+      ];
+      const KIND_ICON = {chave: 'vpn_key', siresp: 'settings_input_antenna', manobra: 'radio'};
+      const itemName = it => it.kind === 'chave' ? `Chave ${it.label}` : it.kind === 'siresp' ? `SIRESP nº ${it.label}` : it.kind === 'manobra' ? `Manobra nº ${it.label}` : `${it.kind} ${it.label}`;
+      const lineName = l => l.kind === 'chave' ? l.label : `${l.label}: ${l.qty}`;
+      const STATUS = {pendente: 'PENDENTE', entregue: 'ENTREGUE', parcial: 'PARCIALMENTE DEVOLVIDO', devolvido: 'DEVOLVIDO', recusado: 'RECUSADO'};
+      const pad = n => String(n).padStart(2, '0');
+      function when(iso) {
+        if (!iso) return '';
+        const d = new Date(iso), now = new Date(), hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        if (d.toDateString() === now.toDateString()) return hm;
+        const y = new Date(now); y.setDate(now.getDate() - 1);
+        if (d.toDateString() === y.toDateString()) return `Ontem ${hm}`;
+        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${hm}`;
+      }
+      /* ===================== OS MEUS PEDIDOS ===================== */
+      let myReqs = [];
+      async function loadRequests() {
+        try {
+          const r = await fetch(`${SUPABASE_URL}/rest/v1/reg_material_requests?select=*,reg_material_request_items(*)&corp_oper_nr=eq.${encodeURIComponent(getCorp())}&order=created_at.desc&limit=40`, {headers: getSupabaseHeaders()});
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          myReqs = (await r.json()).reverse();   /* como no chat: o mais recente em baixo */
+          renderRequests();
+        } catch (e) {
+          console.error('Pedidos:', e);
+          if (!myReqs.length) $('req-list').innerHTML = '<div class="req-empty"><span class="material-icons">cloud_off</span>Não foi possível carregar os pedidos.</div>';
+        }
+      }
+      function renderRequests() {
+        const box = $('req-list');
+        if (!myReqs.length) {
+          box.innerHTML = '<div class="req-empty"><span class="material-icons">assignment</span>Ainda não fez nenhum pedido.<br>Carregue em <b>Novo pedido</b> para pedir chaves ou rádios à Central.</div>';
+          return;
+        }
+        const atBottom = box.parentElement.scrollHeight - box.parentElement.scrollTop - box.parentElement.clientHeight < 80;
+        box.innerHTML = myReqs.map(q => {
+          const items = (q.reg_material_request_items || []).sort((a, b) => a.id - b.id);
+          const keys = (q.lines || []).filter(l => l.kind === 'chave').map(l => esc(l.label));
+          const qty = (q.lines || []).filter(l => l.kind !== 'chave').map(l => `<b>${esc(l.label)}:</b> ${esc(l.qty)}`);
+          return `<div class="req-card st-${esc(q.status)}">
+            <div class="req-top"><span class="req-ttl"><span class="material-icons">assignment</span>PEDIDO</span><span class="req-time">${when(q.created_at)}</span></div>
+            <div class="req-lines">${keys.length ? `<b>Chaves:</b> ${keys.join(', ')}` : ''}${keys.length && qty.length ? '<br>' : ''}${qty.join(' · ')}</div>
+            ${items.length ? `<div class="req-items">${items.map(it => `<div class="req-it${it.returned_at ? ' back' : ''}"><span class="material-icons">${KIND_ICON[it.kind] || 'inventory_2'}</span><b>${esc(itemName(it))}</b>
+              <span class="s">${it.returned_at ? `✔ devolvido ${when(it.returned_at)}` : `entregue ${when(it.delivered_at)}`}</span></div>`).join('')}</div>` : ''}
+            ${q.status === 'recusado' && q.refuse_motive ? `<div class="req-note">Recusado: ${esc(q.refuse_motive)}<small>Central · ${when(q.refused_at)}</small></div>` : ''}
+            ${q.note ? `<div class="req-note">${esc(q.note)}<small>Central · ${when(q.note_at)}</small></div>` : ''}
+            <span class="req-badge b-${esc(q.status)}">${STATUS[q.status] || esc(q.status)}</span>
+          </div>`;
+        }).join('');
+        if (atBottom || !box.dataset.done) { box.parentElement.scrollTop = box.parentElement.scrollHeight; box.dataset.done = '1'; }
+      }
+      /* ===================== NOVO PEDIDO ===================== */
+      let vehicles = [], picked = new Set();
+      async function loadVehicles() {
+        try {
+          const r = await fetch(`${SUPABASE_URL}/rest/v1/vehicle_status?select=vehicle,is_inop,vehic_id&corp_oper_nr=eq.${encodeURIComponent(getCorp())}&order=vehic_id.asc`, {headers: getSupabaseHeaders()});
+          vehicles = r.ok ? (await r.json()).filter(v => v.vehicle) : [];
+        } catch (e) { console.error('Veículos:', e); vehicles = []; }
+      }
+      function renderSheet() {
+        $('vehGrid').innerHTML = vehicles.length ? vehicles.map(v => `<button type="button" class="veh-b${picked.has(v.vehicle) ? ' on' : ''}" data-v="${esc(v.vehicle)}"${v.is_inop ? ' disabled title="Veículo INOP"' : ''}>${esc(v.vehicle)}</button>`).join('')
+          : '<div style="grid-column:1/-1;font-size:13px;color:var(--txt-2)">Sem veículos.</div>';
+        $('radSec').innerHTML = '<div class="req-sec-t"><span class="material-icons" style="font-size:16px">settings_input_antenna</span>Rádios <i>· a Central indica os números</i></div>' +
+          QTY_KINDS.map(k => `<div class="rad-row"><div class="rad-l"><span class="material-icons">${k.icon}</span>${esc(k.label)}</div>
+            <div class="qty"><button type="button" data-k="${k.kind}" data-d="-1">−</button><input type="number" inputmode="numeric" min="0" max="20" value="0" id="q_${k.kind}"><button type="button" data-k="${k.kind}" data-d="1">+</button></div></div>`).join('');
+      }
+      const qtyOf = k => Math.max(0, Math.min(20, parseInt($('q_' + k)?.value, 10) || 0));
+      $('vehGrid').addEventListener('click', e => {
+        const b = e.target.closest('.veh-b');
+        if (!b || b.disabled) return;
+        const v = b.dataset.v;
+        picked.has(v) ? picked.delete(v) : picked.add(v);
+        b.classList.toggle('on', picked.has(v));
+      });
+      $('radSec').addEventListener('click', e => {
+        const b = e.target.closest('button[data-k]');
+        if (!b) return;
+        const i = $('q_' + b.dataset.k);
+        i.value = Math.max(0, Math.min(20, (parseInt(i.value, 10) || 0) + Number(b.dataset.d)));
+      });
+      async function openSheet() {
+        picked = new Set();
+        if (!vehicles.length) await loadVehicles();
+        renderSheet();
+        $('reqOv').classList.add('show');
+      }
+      const closeSheet = () => $('reqOv').classList.remove('show');
+      $('reqNewBtn').onclick = openSheet;
+      $('reqCancel').onclick = closeSheet;
+      $('reqOv').addEventListener('click', e => { if (e.target === $('reqOv')) closeSheet(); });
+      function buildLines() {
+        const lines = vehicles.filter(v => picked.has(v.vehicle)).map(v => ({kind: 'chave', label: v.vehicle, qty: 1}));
+        QTY_KINDS.forEach(k => { const q = qtyOf(k.kind); if (q > 0) lines.push({kind: k.kind, label: k.label, qty: q}); });
+        return lines;
+      }
+      /* aviso: chaves que já tem (entregues e por devolver) ou já pedidas (pendentes) */
+      function duplicates(lines) {
+        const want = lines.filter(l => l.kind === 'chave').map(l => l.label), out = [];
+        want.forEach(v => {
+          const q = myReqs.find(r => (r.status === 'pendente' && (r.lines || []).some(l => l.kind === 'chave' && l.label === v))
+            || (r.reg_material_request_items || []).some(it => it.kind === 'chave' && it.label === v && !it.returned_at));
+          if (q) out.push(`<b>${esc(v)}</b> (${q.status === 'pendente' ? `pedido ${when(q.created_at)}, ainda pendente` : `entregues ${when(q.delivered_at)}, por devolver`})`);
+        });
+        return out;
+      }
+      async function send(lines) {
+        const btn = $('reqSend');
+        btn.disabled = true;
+        try {
+          const r = await fetch(`${SUPABASE_URL}/rest/v1/reg_material_requests`, {method: 'POST', headers: getSupabaseHeaders(),
+            body: JSON.stringify({corp_oper_nr: getCorp(), n_int: getNInt(), requester_name: localStorage.getItem('currentUserName') || null, lines})});
+          if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + await r.text());
+          closeSheet();
+          toast('Pedido enviado à Central.', 'success');
+          delete $('req-list').dataset.done;
+          await loadRequests();
+        } catch (e) {
+          console.error('Enviar pedido:', e);
+          toast('Não foi possível enviar o pedido. Tente novamente.', 'error');
+        } finally { btn.disabled = false; }
+      }
+      $('reqSend').onclick = () => {
+        const lines = buildLines();
+        if (!lines.length) return toast('Escolha pelo menos uma chave ou um rádio.', 'warning');
+        const dup = duplicates(lines);
+        if (!dup.length) return send(lines);
+        $('reqDupTxt').innerHTML = `Já tem as chaves de ${dup.join(', ')}.<br>Quer enviar o pedido mesmo assim?`;
+        $('reqDup').classList.add('show');
+        $('reqDupNo').onclick = () => $('reqDup').classList.remove('show');
+        $('reqDupYes').onclick = () => { $('reqDup').classList.remove('show'); send(lines); };
+      };
+      /* atualiza ao voltar à app e a cada 20 s (respostas da Central) */
+      loadRequests();
+      loadVehicles();
+      setInterval(() => { if (document.visibilityState === 'visible') loadRequests(); }, 20000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadRequests(); });
+    <\/script>
+  </body>
+  </html>
+</script>
 <script type="text/x-cb360" data-page="MainPageVe"><!DOCTYPE html>
   <html lang="pt-PT" style="background-color: #0f1117;">
   <head>
@@ -34100,15 +34439,44 @@
           t.textContent = lmTime(lm.at);
         } else if (t) t.remove();
       }
+      /* ===================== PEDIDOS À CENTRAL (SQL 139) =====================
+         Linha fixa na lista de conversas; abre a página Pedidos (cada elemento só vê os seus pedidos). */
+      window.cbReqSummary = window.cbReqSummary || null;
+      const REQ_STATUS = {pendente: 'Pendente', entregue: 'Entregue', parcial: 'Parcialmente devolvido', devolvido: 'Devolvido', recusado: 'Recusado'};
+      function reqItem() {
+        const s = window.cbReqSummary, d = document.createElement('div');
+        d.className = 'contact req-item';
+        const sub = !s ? 'Pedir chaves e rádios à Central'
+          : `${s.out ? `${s.out} ${s.out === 1 ? 'item' : 'itens'} contigo · ` : ''}Último: ${REQ_STATUS[s.status] || s.status}`;
+        d.innerHTML = `<div class="contact-avatar" style="background:linear-gradient(135deg,#d32f2f,#8b0000)"><span class="material-icons" style="font-size:24px">assignment</span></div>
+          <div class="contact-info"><div class="name">Pedidos</div><div class="nint lm">${escapeHTML(sub)}</div></div>
+          <div class="contact-right">${s && s.pending ? `<span class="unread-badge" title="Pedidos pendentes">${s.pending}</span>` : ''}</div>`;
+        d.onclick = () => (window.__go || (u => location.href = u))('Pedidos.html');
+        return d;
+      }
+      async function loadReqSummary() {
+        try {
+          const corp = localStorage.getItem("currentCorpOperNr");
+          const {data, error} = await supabaseClient.from('reg_material_requests').select('status, created_at, reg_material_request_items(returned_at)')
+            .eq('corp_oper_nr', corp).order('created_at', {ascending: false}).limit(30);
+          if (error) throw error;
+          const rows = data || [];
+          window.cbReqSummary = rows.length ? {status: rows[0].status, pending: rows.filter(r => r.status === 'pendente').length,
+            out: rows.reduce((n, r) => n + (r.reg_material_request_items || []).filter(i => !i.returned_at).length, 0)} : null;
+          const listEl = document.getElementById("contact-list"), old = listEl && listEl.querySelector(':scope > .req-item');
+          if (old) old.replaceWith(reqItem());
+        } catch (e) { console.warn('Pedidos (resumo):', e); }
+      }
+      setTimeout(loadReqSummary, 600);
       function arrangeContactList(listEl) {
         listEl = listEl || document.getElementById("contact-list");
         if (!listEl) return;
-        listEl.querySelectorAll(':scope > .list-sec, :scope > .archived-row, :scope > .arc-item').forEach(x => x.remove());
+        listEl.querySelectorAll(':scope > .list-sec, :scope > .archived-row, :scope > .arc-item, :scope > .req-item').forEach(x => x.remove());
         /* blocos: cada linha com as linhas das comunidades que estão por baixo dela */
         const blocks = [];
         [...listEl.children].forEach(el => {
           if (!el.classList.contains('contact')) return;
-          if (el.classList.contains('arc-item')) return;
+          if (el.classList.contains('arc-item') || el.classList.contains('req-item')) return;
           if (el.classList.contains('community-sub') && blocks.length) { blocks[blocks.length - 1].els.push(el); return; }
           if (el.dataset.ord === undefined) el.dataset.ord = String(blocks.length);
           blocks.push({el, els: [el], key: el.dataset.nint || ''});
@@ -34166,6 +34534,7 @@
           return d;
         };
         put(fixed);
+        frag.appendChild(reqItem());   /* Pedidos à Central (SQL 139): logo a seguir ao Geral e à Central */
         if (pins.length) { head('Fixadas', 0, 'push_pin'); put(pins); }
         if (groups.length) { head('Grupos', groups.length); put(groups); }   /* grupos antes das conversas recentes */
         if (recent.length) { head('Conversas recentes'); put(recent); }   /* só pessoas: os grupos têm secção própria */
@@ -38523,7 +38892,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.48 - 2026-12-21 - Disponível liberta o veículo; Terminar Sessão; Privacidade/Termos/Sobre/Contacto revistos; badge na Análise de Risco';
+  window.CB360_BUILD='v23.49 - 2026-12-22 - Pedidos de material à Central (chaves e rádios) no Chat Interno';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
