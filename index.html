@@ -18713,6 +18713,13 @@
       .dark-mode .b-parcial {background: rgba(249,115,22,.2); color: #fb923c;} .dark-mode .b-devolvido {background: rgba(99,102,241,.22); color: #a5b4fc;}
       .dark-mode .b-recusado {background: rgba(220,38,38,.22); color: #f87171;}
       .req-items {display: flex; flex-direction: column; gap: 4px; margin-top: 8px;}
+      .req-card.can-open {cursor: pointer; -webkit-tap-highlight-color: transparent;}
+      .req-card.can-open .req-items {display: none;}
+      .req-card.can-open.open .req-items {display: flex;}
+      .req-tog {display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding: 6px 9px; border-radius: 8px; background: var(--surface-2); font-size: 12.5px; font-weight: 600; color: var(--txt-2);}
+      .req-tog b {color: #c2410c;}
+      .req-tog .material-icons {font-size: 20px; transition: transform .2s;}
+      .req-card.open .req-tog .material-icons {transform: rotate(180deg);}
       .req-it {display: flex; align-items: center; gap: 8px; font-size: 13px; background: var(--surface-2); border-radius: 8px; padding: 6px 9px;}
       .req-it .material-icons {font-size: 17px; color: var(--txt-2);}
       .req-it b {flex: 1; font-weight: 700;}
@@ -18839,6 +18846,7 @@
           if (!myReqs.length) $('req-list').innerHTML = '<div class="req-empty"><span class="material-icons">cloud_off</span>Não foi possível carregar os pedidos.</div>';
         }
       }
+      let reqOpenId = null; /* só um cartão aberto de cada vez */
       function renderRequests() {
         const box = $('req-list');
         if (!myReqs.length) {
@@ -18850,9 +18858,12 @@
           const items = (q.reg_material_request_items || []).sort((a, b) => a.id - b.id);
           const keys = (q.lines || []).filter(l => l.kind === 'chave').map(l => esc(l.label));
           const qty = (q.lines || []).filter(l => l.kind !== 'chave').map(l => `<b>${esc(l.label)}:</b> ${esc(l.qty)}`);
-          return `<div class="req-card st-${esc(q.status)}">
+          const out = items.filter(it => !it.returned_at).length;
+          const open = items.length && String(q.id) === String(reqOpenId);
+          return `<div class="req-card st-${esc(q.status)}${items.length ? ' can-open' : ''}${open ? ' open' : ''}" data-id="${esc(q.id)}">
             <div class="req-top"><span class="req-ttl"><span class="material-icons">assignment</span>PEDIDO</span><span class="req-time">${when(q.created_at)}</span></div>
             <div class="req-lines">${keys.length ? `<b>Chaves:</b> ${keys.join(', ')}` : ''}${keys.length && qty.length ? '<br>' : ''}${qty.join(' · ')}</div>
+            ${items.length ? `<div class="req-tog"><span>${items.length} ${items.length === 1 ? 'item' : 'itens'}${out ? ` · <b>${out} por devolver</b>` : ' · tudo devolvido'}</span><span class="material-icons">expand_more</span></div>` : ''}
             ${items.length ? `<div class="req-items">${items.map(it => `<div class="req-it${it.returned_at ? ' back' : ''}"><span class="material-icons">${KIND_ICON[it.kind] || 'inventory_2'}</span><b>${esc(itemName(it))}</b>
               <span class="s"><span class="rc">Recebido ${when(it.delivered_at)}</span>${it.returned_at ? `<span class="dv">✔ Devolvido ${when(it.returned_at)}</span>` : ''}</span></div>`).join('')}</div>` : ''}
             ${q.status === 'recusado' && q.refuse_motive ? `<div class="req-note">Recusado: ${esc(q.refuse_motive)}<small>Central · ${when(q.refused_at)}</small></div>` : ''}
@@ -18860,6 +18871,16 @@
             <span class="req-badge b-${esc(q.status)}">${STATUS[q.status] || esc(q.status)}</span>
           </div>`;
         }).join('');
+        if (!box.dataset.tog) {
+          box.dataset.tog = '1';
+          box.addEventListener('click', e => {
+            const c = e.target.closest('.req-card.can-open'); if (!c) return;
+            const was = c.classList.contains('open');
+            box.querySelectorAll('.req-card.open').forEach(x => x.classList.remove('open'));
+            reqOpenId = was ? null : c.dataset.id;
+            if (!was) { c.classList.add('open'); c.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+          });
+        }
         if (atBottom || !box.dataset.done) { box.parentElement.scrollTop = box.parentElement.scrollHeight; box.dataset.done = '1'; }
       }
       /* ===================== NOVO PEDIDO ===================== */
@@ -38904,7 +38925,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.50 - 2026-12-22 - Pedidos: outras chaves além dos veículos (Instalações…)';
+  window.CB360_BUILD='v23.51 - 2026-12-22 - Pedidos: lista de itens recolhida, abre ao tocar no cartão';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
