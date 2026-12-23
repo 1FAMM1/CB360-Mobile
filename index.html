@@ -833,7 +833,7 @@
           <h4>10. Alterações a Esta Política</h4>
           <p>Esta política pode ser atualizada periodicamente para refletir alterações legais ou funcionais da aplicação. A data da última atualização é sempre indicada no topo deste documento.</p>
           <h4>11. Contacto</h4>
-          <p>Para exercer os seus direitos, contacte <span class="corp-name">a sua corporação</span> (responsável pelo tratamento). Para questões técnicas sobre a aplicação: <strong>privacy@cb360.pt</strong></p>
+          <p>Para exercer os seus direitos, contacte <span class="corp-name">a sua corporação</span> (responsável pelo tratamento). Para questões técnicas sobre a aplicação: <a class="cb-link" style="color:var(--red);font-weight:700;text-decoration:none;border-bottom:1px dashed currentColor" href="mailto:privacy@cb360.pt?subject=Privacidade%20-%20CB360%20Mobile">privacy@cb360.pt</a></p>
         </div>
         <div class="modal-foot">
           <button class="btn-close" onclick="closeModal('policiesModal')">Fechar</button>
@@ -896,7 +896,7 @@
           <h4>11. Lei Aplicável e Foro</h4>
           <p>Estes Termos são regidos pela lei portuguesa. Para a resolução de eventuais litígios, é competente o foro da comarca da sede da corporação, com renúncia expressa a qualquer outro.</p>
           <h4>12. Contacto</h4>
-          <p>Para dúvidas sobre estes Termos: <strong>suporte@cb360.pt</strong></p>
+          <p>Para dúvidas sobre estes Termos: <a class="cb-link" style="color:var(--red);font-weight:700;text-decoration:none;border-bottom:1px dashed currentColor" href="mailto:suporte@cb360.pt?subject=Termos%20de%20utiliza%C3%A7%C3%A3o%20-%20CB360%20Mobile">suporte@cb360.pt</a></p>
         </div>
         <div class="modal-foot">
           <button class="btn-close" onclick="closeModal('termsModal')">Fechar</button>
@@ -1027,9 +1027,9 @@
         <div class="modal-body">
           <h3>Informações de Contacto</h3>
           <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">support_agent</span> Fábio Martins | Sistemas de Informação</h4>
-          <p>Rua Batista Pinto, 19<br>919 568 277<br>suporte@cb360.pt · Seg–Sex 9h–18h</p>
+          <p>Rua Batista Pinto, 19<br><a class="cb-link" style="color:var(--red);font-weight:700;text-decoration:none;border-bottom:1px dashed currentColor" href="tel:+351919568277">919 568 277</a><br><a class="cb-link" style="color:var(--red);font-weight:700;text-decoration:none;border-bottom:1px dashed currentColor" href="mailto:suporte@cb360.pt?subject=Pedido%20de%20ajuda%20-%20CB360%20Mobile">suporte@cb360.pt</a> · Seg–Sex 9h–18h</p>
           <h4><span class="material-icons" style="font-size:13px; vertical-align:-2px;">emergency</span> Emergência</h4>
-          <p style="font-size:26px; font-weight:700; color:var(--red);">112</p>
+          <p style="font-size:26px; font-weight:700;"><a class="cb-link" style="color:var(--red);font-weight:700;text-decoration:none;border-bottom:1px dashed currentColor" href="tel:112">112</a></p>
         </div>
         <div class="modal-foot">
           <button class="btn-close" onclick="closeModal('contactModal')">Fechar</button>
@@ -38925,7 +38925,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.51 - 2026-12-22 - Pedidos: lista de itens recolhida, abre ao tocar no cartão';
+  window.CB360_BUILD='v23.52 - 2026-12-23 - Contacto/Privacidade/Termos: email e telefone abrem ao tocar';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
