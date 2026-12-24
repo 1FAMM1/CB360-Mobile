@@ -8343,10 +8343,11 @@
                                         message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
                 }).catch(() => {});
               });
-              /* email: PARA os chefes; CC o próprio (sem chefes com email: vai só para o próprio) */
+              /* email: PARA a secção (mesmo email das férias) + chefes; CC o próprio (sem nenhum: vai só para o próprio) */
               const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
-              const to = [...new Set(chiefs.map(ch => String(ch.email || '').trim()).filter(okMail))];
-              const mine = okMail(me.email) ? [String(me.email).trim()] : [];
+              const secMails = Array.isArray(d.section_mails) ? d.section_mails : [];
+              const to = [...new Set([...secMails, ...chiefs.map(ch => ch.email)].map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const mine = okMail(me.email) ? [String(me.email).trim().toLowerCase()] : [];
               const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
               if (!recipients.length) return;
               const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
@@ -8360,12 +8361,12 @@
                   ${row('Período', e(per))}
                   ${row('Dias Disponibilizados', e(daysTxt))}
                 </table><br>
-                Este email é apenas informativo: não é necessária qualquer ação.<br><br>
+                Este email é apenas informativo: não é necessária qualquer ação. Por favor, não responda a este email.<br><br>
                 Com os melhores cumprimentos,<br>
                 <span style="font-family:Arial;font-size:10px;color:gray;">Este email foi processado automaticamente por: CB360</span>`;
               await fetch('https://cb360-online.vercel.app/api/send_email', {
                 method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
-                body: JSON.stringify({recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
+                body: JSON.stringify({noReply: true, recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
                                       title: c.cb_name || '', subtitle: `Disponibilidades · ${KIND}`, logoUrl: c.logo_url || '', corpName: c.cb_name || '',
                                       corpAddress: c.corp_address || '', corpCp: c.corp_cp || '', corpLocalitie: c.corp_localitie || '',
                                       corpPhoneMobile: c.corp_phone_mobile || '', corpPhoneLandline: c.corp_phone_landline || '', corpEmail: c.corp_email || ''})
@@ -9293,10 +9294,11 @@
                                         message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
                 }).catch(() => {});
               });
-              /* email: PARA os chefes; CC o próprio (sem chefes com email: vai só para o próprio) */
+              /* email: PARA a secção (mesmo email das férias) + chefes; CC o próprio (sem nenhum: vai só para o próprio) */
               const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
-              const to = [...new Set(chiefs.map(ch => String(ch.email || '').trim()).filter(okMail))];
-              const mine = okMail(me.email) ? [String(me.email).trim()] : [];
+              const secMails = Array.isArray(d.section_mails) ? d.section_mails : [];
+              const to = [...new Set([...secMails, ...chiefs.map(ch => ch.email)].map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const mine = okMail(me.email) ? [String(me.email).trim().toLowerCase()] : [];
               const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
               if (!recipients.length) return;
               const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
@@ -9310,12 +9312,12 @@
                   ${row('Período', e(per))}
                   ${row('Dias Disponibilizados', e(daysTxt))}
                 </table><br>
-                Este email é apenas informativo: não é necessária qualquer ação.<br><br>
+                Este email é apenas informativo: não é necessária qualquer ação. Por favor, não responda a este email.<br><br>
                 Com os melhores cumprimentos,<br>
                 <span style="font-family:Arial;font-size:10px;color:gray;">Este email foi processado automaticamente por: CB360</span>`;
               await fetch('https://cb360-online.vercel.app/api/send_email', {
                 method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
-                body: JSON.stringify({recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
+                body: JSON.stringify({noReply: true, recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
                                       title: c.cb_name || '', subtitle: `Disponibilidades · ${KIND}`, logoUrl: c.logo_url || '', corpName: c.cb_name || '',
                                       corpAddress: c.corp_address || '', corpCp: c.corp_cp || '', corpLocalitie: c.corp_localitie || '',
                                       corpPhoneMobile: c.corp_phone_mobile || '', corpPhoneLandline: c.corp_phone_landline || '', corpEmail: c.corp_email || ''})
@@ -10299,10 +10301,11 @@
                                         message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
                 }).catch(() => {});
               });
-              /* email: PARA os chefes; CC o próprio (sem chefes com email: vai só para o próprio) */
+              /* email: PARA a secção (mesmo email das férias) + chefes; CC o próprio (sem nenhum: vai só para o próprio) */
               const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
-              const to = [...new Set(chiefs.map(ch => String(ch.email || '').trim()).filter(okMail))];
-              const mine = okMail(me.email) ? [String(me.email).trim()] : [];
+              const secMails = Array.isArray(d.section_mails) ? d.section_mails : [];
+              const to = [...new Set([...secMails, ...chiefs.map(ch => ch.email)].map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const mine = okMail(me.email) ? [String(me.email).trim().toLowerCase()] : [];
               const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
               if (!recipients.length) return;
               const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
@@ -10316,12 +10319,12 @@
                   ${row('Período', e(per))}
                   ${row('Dias Disponibilizados', e(daysTxt))}
                 </table><br>
-                Este email é apenas informativo: não é necessária qualquer ação.<br><br>
+                Este email é apenas informativo: não é necessária qualquer ação. Por favor, não responda a este email.<br><br>
                 Com os melhores cumprimentos,<br>
                 <span style="font-family:Arial;font-size:10px;color:gray;">Este email foi processado automaticamente por: CB360</span>`;
               await fetch('https://cb360-online.vercel.app/api/send_email', {
                 method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
-                body: JSON.stringify({recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
+                body: JSON.stringify({noReply: true, recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
                                       title: c.cb_name || '', subtitle: `Disponibilidades · ${KIND}`, logoUrl: c.logo_url || '', corpName: c.cb_name || '',
                                       corpAddress: c.corp_address || '', corpCp: c.corp_cp || '', corpLocalitie: c.corp_localitie || '',
                                       corpPhoneMobile: c.corp_phone_mobile || '', corpPhoneLandline: c.corp_phone_landline || '', corpEmail: c.corp_email || ''})
@@ -11188,10 +11191,11 @@
                                         message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
                 }).catch(() => {});
               });
-              /* email: PARA os chefes; CC o próprio (sem chefes com email: vai só para o próprio) */
+              /* email: PARA a secção (mesmo email das férias) + chefes; CC o próprio (sem nenhum: vai só para o próprio) */
               const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
-              const to = [...new Set(chiefs.map(ch => String(ch.email || '').trim()).filter(okMail))];
-              const mine = okMail(me.email) ? [String(me.email).trim()] : [];
+              const secMails = Array.isArray(d.section_mails) ? d.section_mails : [];
+              const to = [...new Set([...secMails, ...chiefs.map(ch => ch.email)].map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const mine = okMail(me.email) ? [String(me.email).trim().toLowerCase()] : [];
               const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
               if (!recipients.length) return;
               const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
@@ -11205,12 +11209,12 @@
                   ${row('Período', e(per))}
                   ${row('Dias Disponibilizados', e(daysTxt))}
                 </table><br>
-                Este email é apenas informativo: não é necessária qualquer ação.<br><br>
+                Este email é apenas informativo: não é necessária qualquer ação. Por favor, não responda a este email.<br><br>
                 Com os melhores cumprimentos,<br>
                 <span style="font-family:Arial;font-size:10px;color:gray;">Este email foi processado automaticamente por: CB360</span>`;
               await fetch('https://cb360-online.vercel.app/api/send_email', {
                 method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
-                body: JSON.stringify({recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
+                body: JSON.stringify({noReply: true, recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
                                       title: c.cb_name || '', subtitle: `Disponibilidades · ${KIND}`, logoUrl: c.logo_url || '', corpName: c.cb_name || '',
                                       corpAddress: c.corp_address || '', corpCp: c.corp_cp || '', corpLocalitie: c.corp_localitie || '',
                                       corpPhoneMobile: c.corp_phone_mobile || '', corpPhoneLandline: c.corp_phone_landline || '', corpEmail: c.corp_email || ''})
@@ -12101,10 +12105,11 @@
                                         message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
                 }).catch(() => {});
               });
-              /* email: PARA os chefes; CC o próprio (sem chefes com email: vai só para o próprio) */
+              /* email: PARA a secção (mesmo email das férias) + chefes; CC o próprio (sem nenhum: vai só para o próprio) */
               const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
-              const to = [...new Set(chiefs.map(ch => String(ch.email || '').trim()).filter(okMail))];
-              const mine = okMail(me.email) ? [String(me.email).trim()] : [];
+              const secMails = Array.isArray(d.section_mails) ? d.section_mails : [];
+              const to = [...new Set([...secMails, ...chiefs.map(ch => ch.email)].map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const mine = okMail(me.email) ? [String(me.email).trim().toLowerCase()] : [];
               const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
               if (!recipients.length) return;
               const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
@@ -12118,12 +12123,12 @@
                   ${row('Período', e(per))}
                   ${row('Dias Disponibilizados', e(daysTxt))}
                 </table><br>
-                Este email é apenas informativo: não é necessária qualquer ação.<br><br>
+                Este email é apenas informativo: não é necessária qualquer ação. Por favor, não responda a este email.<br><br>
                 Com os melhores cumprimentos,<br>
                 <span style="font-family:Arial;font-size:10px;color:gray;">Este email foi processado automaticamente por: CB360</span>`;
               await fetch('https://cb360-online.vercel.app/api/send_email', {
                 method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
-                body: JSON.stringify({recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
+                body: JSON.stringify({noReply: true, recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
                                       title: c.cb_name || '', subtitle: `Disponibilidades · ${KIND}`, logoUrl: c.logo_url || '', corpName: c.cb_name || '',
                                       corpAddress: c.corp_address || '', corpCp: c.corp_cp || '', corpLocalitie: c.corp_localitie || '',
                                       corpPhoneMobile: c.corp_phone_mobile || '', corpPhoneLandline: c.corp_phone_landline || '', corpEmail: c.corp_email || ''})
