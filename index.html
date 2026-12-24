@@ -8268,7 +8268,7 @@
           bar.querySelectorAll('button').forEach(b => b.disabled = true);
           const ok = document.getElementById('cbsubOk'); ok.textContent = 'A gravar…';
           const items = [...P.values()].sort((x, y) => x.day - y.day);
-          let done = 0; const fail = []; let why = '';
+          let done = 0; const fail = [], okItems = []; let why = '';
           for (const it of items) {
             if (!it.el.isConnected) { fail.push(it.day); continue; }
             paintOne(it, false);
@@ -8277,10 +8277,10 @@
               if (MODE === 'dec') {
                 selectedDayElement = it.el; selectedDayNumber = it.day;
                 await confirmDisp(it.value);
-                if ((selectedDays[it.day] || 'N/D') === it.value) done++; else { fail.push(it.day); why = why || lastMsg; }
+                if ((selectedDays[it.day] || 'N/D') === it.value) { done++; okItems.push(it); } else { fail.push(it.day); why = why || lastMsg; }
               } else {
                 await handleDayClick(it.day, it.dateStr, it.el);
-                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) done++; else { fail.push(it.day); why = why || lastMsg; }
+                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) { done++; okItems.push(it); } else { fail.push(it.day); why = why || lastMsg; }
               }
             } catch (e) { fail.push(it.day); why = why || lastMsg; }
           }
@@ -8290,8 +8290,88 @@
           bar.querySelectorAll('button').forEach(b => b.disabled = false);
           ok.textContent = 'Submeter';
           update();
+          if (okItems.length) notify(okItems);
           if (!fail.length) toast(`Disponibilidades gravadas com sucesso (${plural(done, 'alteração', 'alterações')}).`);
           else toast(`Gravadas ${done} de ${items.length}. Não foi possível gravar ${fail.length === 1 ? 'o dia' : 'os dias'} ${fail.join(', ')}.` + (why ? `\n${why}` : ''));
+        }
+        /* ===== AVISO (só informativo): push aos chefes de secção + email (PARA chefes, CC o próprio) =====
+           A base de dados (SQL 143) devolve numa só ida o elemento, os chefes da sua secção e os dados da corporação. */
+        const KIND = (document.title.split('Disponibilidades')[1] || '').trim() || 'Disponibilidades';
+        const DEC_NAME = {ED: 'ECIN Dia', EN: 'ECIN Noite', ET: 'ECIN 24h'};
+        const PENDING_KIND = KIND === 'Extras';   /* os extras ficam por decidir: ainda não estão na escala */
+        const ranges = list => { const d = [...new Set(list)].sort((x, y) => x - y), r = [];
+          for (let i = 0; i < d.length; i++) { let j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; r.push(i === j ? `${d[i]}` : j === i + 1 ? `${d[i]}, ${d[j]}` : `${d[i]} a ${d[j]}`); i = j; }
+          return r.join(', '); };
+        function notify(items) {
+          (async () => {
+            try {
+              const mi = currentMonthIndex, yTxt = (document.getElementById('calendarHeader').textContent || '').trim();
+              const per = (yTxt || MONTHS[mi]).replace(/\s+(\d{4})$/, ' de $1');
+              const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cb360_disp_notify_info`, {method: 'POST', headers: getSupabaseHeaders(), keepalive: true, body: '{}'});
+              if (!r.ok) return;
+              const d = await r.json();
+              if (!d || !d.me) return;
+              const me = d.me, c = d.corp || {}, chiefs = Array.isArray(d.chiefs) ? d.chiefs : [];
+              const e = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+              const name = me.name || me.abv_name || `Nº ${me.n_int}`;
+              /* o que mudou + o que fica registado no mês */
+              const lines = [], short = [];
+              let total;
+              if (MODE === 'dec') {
+                const by = {}; const rem = [];
+                items.forEach(it => { if (it.value === 'N/D') rem.push(it.day); else (by[it.value] = by[it.value] || []).push(it.day); });
+                Object.keys(by).forEach(v => { lines.push([DEC_NAME[v] || v, ranges(by[v])]); short.push(`${DEC_NAME[v] || v}: ${ranges(by[v])}`); });
+                if (rem.length) { lines.push(['Removidos', ranges(rem)]); short.push(`removidos: ${ranges(rem)}`); }
+                const now = {}; Object.keys(selectedDays).forEach(k => { const v = selectedDays[k]; (now[v] = now[v] || []).push(Number(k)); });
+                total = Object.keys(now).map(v => `${DEC_NAME[v] || v}: ${ranges(now[v])}`).join(' · ') || 'nenhum';
+              } else {
+                const add = items.filter(it => it.want === 'add').map(it => it.day), rem = items.filter(it => it.want === 'del').map(it => it.day);
+                if (add.length) { lines.push(['Adicionados', `${ranges(add)} (${add.length} dia${add.length === 1 ? '' : 's'})`]); short.push(`+${ranges(add)}`); }
+                if (rem.length) { lines.push(['Removidos', `${ranges(rem)} (${rem.length} dia${rem.length === 1 ? '' : 's'})`]); short.push(`−${ranges(rem)}`); }
+                const all = selectedDays.map(x => Number(String(x).slice(-2)));
+                total = all.length ? `${ranges(all)} (${all.length} dia${all.length === 1 ? '' : 's'})` : 'nenhum';
+              }
+              /* email: todos os dias disponibilizados no mês, depois de submeter */
+              const allDays = (MODE === 'dec' ? Object.keys(selectedDays) : selectedDays.map(x => String(x).slice(-2))).map(Number).filter(n => n > 0).sort((x, y) => x - y);
+              const daysTxt = allDays.length ? `${allDays.join(', ')} (${allDays.length} Disponibilidade${allDays.length === 1 ? '' : 's'})` : 'Nenhum (0 Disponibilidades)';
+              /* push a cada chefe de secção */
+              chiefs.forEach(ch => {
+                if (!ch || ch.n_int == null) return;
+                fetch('https://cb-360-app.vercel.app/api/sendPush', {
+                  method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                  body: JSON.stringify({recipient_nint: Number(ch.n_int), tipo: 'aviso', sender_name: `Disponibilidades ${KIND}`,
+                                        message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
+                }).catch(() => {});
+              });
+              /* email: PARA os chefes; CC o próprio (sem chefes com email: vai só para o próprio) */
+              const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
+              const to = [...new Set(chiefs.map(ch => String(ch.email || '').trim()).filter(okMail))];
+              const mine = okMail(me.email) ? [String(me.email).trim()] : [];
+              const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
+              if (!recipients.length) return;
+              const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
+              const row = (k, v) => `<tr><td style="padding:6px 14px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top;">${k}</td><td style="padding:6px 0;"><strong>${v}</strong></td></tr>`;
+              const who = `<strong>${e(name)}</strong> (Nº ${e(me.n_int)}${me.section ? `, ${e(me.section)}` : ''})`;
+              const body = `${greet},<br><br>Informa-se que ${who} submeteu as suas disponibilidades para <strong>${e(KIND)}</strong> de <strong>${e(per)}</strong>. ${PENDING_KIND ? 'Os dias ficam a aguardar decisão.' : 'As disponibilidades já estão refletidas na escala.'}<br><br>
+                <table style="border-collapse:collapse;font-size:14px;">
+                  ${row('Elemento', `${e(name)} · Nº ${e(me.n_int)}${me.patent ? ' · ' + e(me.patent) : ''}`)}
+                  ${me.section ? row('Secção', e(me.section)) : ''}
+                  ${row('Disponibilidade', e(KIND))}
+                  ${row('Período', e(per))}
+                  ${row('Dias Disponibilizados', e(daysTxt))}
+                </table><br>
+                Este email é apenas informativo: não é necessária qualquer ação.<br><br>
+                Com os melhores cumprimentos,<br>
+                <span style="font-family:Arial;font-size:10px;color:gray;">Este email foi processado automaticamente por: CB360</span>`;
+              await fetch('https://cb360-online.vercel.app/api/send_email', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                body: JSON.stringify({recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
+                                      title: c.cb_name || '', subtitle: `Disponibilidades · ${KIND}`, logoUrl: c.logo_url || '', corpName: c.cb_name || '',
+                                      corpAddress: c.corp_address || '', corpCp: c.corp_cp || '', corpLocalitie: c.corp_localitie || '',
+                                      corpPhoneMobile: c.corp_phone_mobile || '', corpPhoneLandline: c.corp_phone_landline || '', corpEmail: c.corp_email || ''})
+              });
+            } catch (err) { console.warn('Aviso das disponibilidades:', err); }
+          })();
         }
         document.getElementById('cbsubOk').onclick = submit;
         document.getElementById('cbsubCancel').onclick = cancelAll;
@@ -9138,7 +9218,7 @@
           bar.querySelectorAll('button').forEach(b => b.disabled = true);
           const ok = document.getElementById('cbsubOk'); ok.textContent = 'A gravar…';
           const items = [...P.values()].sort((x, y) => x.day - y.day);
-          let done = 0; const fail = []; let why = '';
+          let done = 0; const fail = [], okItems = []; let why = '';
           for (const it of items) {
             if (!it.el.isConnected) { fail.push(it.day); continue; }
             paintOne(it, false);
@@ -9147,10 +9227,10 @@
               if (MODE === 'dec') {
                 selectedDayElement = it.el; selectedDayNumber = it.day;
                 await confirmDisp(it.value);
-                if ((selectedDays[it.day] || 'N/D') === it.value) done++; else { fail.push(it.day); why = why || lastMsg; }
+                if ((selectedDays[it.day] || 'N/D') === it.value) { done++; okItems.push(it); } else { fail.push(it.day); why = why || lastMsg; }
               } else {
                 await handleDayClick(it.day, it.dateStr, it.el);
-                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) done++; else { fail.push(it.day); why = why || lastMsg; }
+                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) { done++; okItems.push(it); } else { fail.push(it.day); why = why || lastMsg; }
               }
             } catch (e) { fail.push(it.day); why = why || lastMsg; }
           }
@@ -9160,8 +9240,88 @@
           bar.querySelectorAll('button').forEach(b => b.disabled = false);
           ok.textContent = 'Submeter';
           update();
+          if (okItems.length) notify(okItems);
           if (!fail.length) toast(`Disponibilidades gravadas com sucesso (${plural(done, 'alteração', 'alterações')}).`);
           else toast(`Gravadas ${done} de ${items.length}. Não foi possível gravar ${fail.length === 1 ? 'o dia' : 'os dias'} ${fail.join(', ')}.` + (why ? `\n${why}` : ''));
+        }
+        /* ===== AVISO (só informativo): push aos chefes de secção + email (PARA chefes, CC o próprio) =====
+           A base de dados (SQL 143) devolve numa só ida o elemento, os chefes da sua secção e os dados da corporação. */
+        const KIND = (document.title.split('Disponibilidades')[1] || '').trim() || 'Disponibilidades';
+        const DEC_NAME = {ED: 'ECIN Dia', EN: 'ECIN Noite', ET: 'ECIN 24h'};
+        const PENDING_KIND = KIND === 'Extras';   /* os extras ficam por decidir: ainda não estão na escala */
+        const ranges = list => { const d = [...new Set(list)].sort((x, y) => x - y), r = [];
+          for (let i = 0; i < d.length; i++) { let j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; r.push(i === j ? `${d[i]}` : j === i + 1 ? `${d[i]}, ${d[j]}` : `${d[i]} a ${d[j]}`); i = j; }
+          return r.join(', '); };
+        function notify(items) {
+          (async () => {
+            try {
+              const mi = currentMonthIndex, yTxt = (document.getElementById('calendarHeader').textContent || '').trim();
+              const per = (yTxt || MONTHS[mi]).replace(/\s+(\d{4})$/, ' de $1');
+              const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cb360_disp_notify_info`, {method: 'POST', headers: getSupabaseHeaders(), keepalive: true, body: '{}'});
+              if (!r.ok) return;
+              const d = await r.json();
+              if (!d || !d.me) return;
+              const me = d.me, c = d.corp || {}, chiefs = Array.isArray(d.chiefs) ? d.chiefs : [];
+              const e = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+              const name = me.name || me.abv_name || `Nº ${me.n_int}`;
+              /* o que mudou + o que fica registado no mês */
+              const lines = [], short = [];
+              let total;
+              if (MODE === 'dec') {
+                const by = {}; const rem = [];
+                items.forEach(it => { if (it.value === 'N/D') rem.push(it.day); else (by[it.value] = by[it.value] || []).push(it.day); });
+                Object.keys(by).forEach(v => { lines.push([DEC_NAME[v] || v, ranges(by[v])]); short.push(`${DEC_NAME[v] || v}: ${ranges(by[v])}`); });
+                if (rem.length) { lines.push(['Removidos', ranges(rem)]); short.push(`removidos: ${ranges(rem)}`); }
+                const now = {}; Object.keys(selectedDays).forEach(k => { const v = selectedDays[k]; (now[v] = now[v] || []).push(Number(k)); });
+                total = Object.keys(now).map(v => `${DEC_NAME[v] || v}: ${ranges(now[v])}`).join(' · ') || 'nenhum';
+              } else {
+                const add = items.filter(it => it.want === 'add').map(it => it.day), rem = items.filter(it => it.want === 'del').map(it => it.day);
+                if (add.length) { lines.push(['Adicionados', `${ranges(add)} (${add.length} dia${add.length === 1 ? '' : 's'})`]); short.push(`+${ranges(add)}`); }
+                if (rem.length) { lines.push(['Removidos', `${ranges(rem)} (${rem.length} dia${rem.length === 1 ? '' : 's'})`]); short.push(`−${ranges(rem)}`); }
+                const all = selectedDays.map(x => Number(String(x).slice(-2)));
+                total = all.length ? `${ranges(all)} (${all.length} dia${all.length === 1 ? '' : 's'})` : 'nenhum';
+              }
+              /* email: todos os dias disponibilizados no mês, depois de submeter */
+              const allDays = (MODE === 'dec' ? Object.keys(selectedDays) : selectedDays.map(x => String(x).slice(-2))).map(Number).filter(n => n > 0).sort((x, y) => x - y);
+              const daysTxt = allDays.length ? `${allDays.join(', ')} (${allDays.length} Disponibilidade${allDays.length === 1 ? '' : 's'})` : 'Nenhum (0 Disponibilidades)';
+              /* push a cada chefe de secção */
+              chiefs.forEach(ch => {
+                if (!ch || ch.n_int == null) return;
+                fetch('https://cb-360-app.vercel.app/api/sendPush', {
+                  method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                  body: JSON.stringify({recipient_nint: Number(ch.n_int), tipo: 'aviso', sender_name: `Disponibilidades ${KIND}`,
+                                        message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
+                }).catch(() => {});
+              });
+              /* email: PARA os chefes; CC o próprio (sem chefes com email: vai só para o próprio) */
+              const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
+              const to = [...new Set(chiefs.map(ch => String(ch.email || '').trim()).filter(okMail))];
+              const mine = okMail(me.email) ? [String(me.email).trim()] : [];
+              const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
+              if (!recipients.length) return;
+              const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
+              const row = (k, v) => `<tr><td style="padding:6px 14px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top;">${k}</td><td style="padding:6px 0;"><strong>${v}</strong></td></tr>`;
+              const who = `<strong>${e(name)}</strong> (Nº ${e(me.n_int)}${me.section ? `, ${e(me.section)}` : ''})`;
+              const body = `${greet},<br><br>Informa-se que ${who} submeteu as suas disponibilidades para <strong>${e(KIND)}</strong> de <strong>${e(per)}</strong>. ${PENDING_KIND ? 'Os dias ficam a aguardar decisão.' : 'As disponibilidades já estão refletidas na escala.'}<br><br>
+                <table style="border-collapse:collapse;font-size:14px;">
+                  ${row('Elemento', `${e(name)} · Nº ${e(me.n_int)}${me.patent ? ' · ' + e(me.patent) : ''}`)}
+                  ${me.section ? row('Secção', e(me.section)) : ''}
+                  ${row('Disponibilidade', e(KIND))}
+                  ${row('Período', e(per))}
+                  ${row('Dias Disponibilizados', e(daysTxt))}
+                </table><br>
+                Este email é apenas informativo: não é necessária qualquer ação.<br><br>
+                Com os melhores cumprimentos,<br>
+                <span style="font-family:Arial;font-size:10px;color:gray;">Este email foi processado automaticamente por: CB360</span>`;
+              await fetch('https://cb360-online.vercel.app/api/send_email', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                body: JSON.stringify({recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
+                                      title: c.cb_name || '', subtitle: `Disponibilidades · ${KIND}`, logoUrl: c.logo_url || '', corpName: c.cb_name || '',
+                                      corpAddress: c.corp_address || '', corpCp: c.corp_cp || '', corpLocalitie: c.corp_localitie || '',
+                                      corpPhoneMobile: c.corp_phone_mobile || '', corpPhoneLandline: c.corp_phone_landline || '', corpEmail: c.corp_email || ''})
+              });
+            } catch (err) { console.warn('Aviso das disponibilidades:', err); }
+          })();
         }
         document.getElementById('cbsubOk').onclick = submit;
         document.getElementById('cbsubCancel').onclick = cancelAll;
@@ -10064,7 +10224,7 @@
           bar.querySelectorAll('button').forEach(b => b.disabled = true);
           const ok = document.getElementById('cbsubOk'); ok.textContent = 'A gravar…';
           const items = [...P.values()].sort((x, y) => x.day - y.day);
-          let done = 0; const fail = []; let why = '';
+          let done = 0; const fail = [], okItems = []; let why = '';
           for (const it of items) {
             if (!it.el.isConnected) { fail.push(it.day); continue; }
             paintOne(it, false);
@@ -10073,10 +10233,10 @@
               if (MODE === 'dec') {
                 selectedDayElement = it.el; selectedDayNumber = it.day;
                 await confirmDisp(it.value);
-                if ((selectedDays[it.day] || 'N/D') === it.value) done++; else { fail.push(it.day); why = why || lastMsg; }
+                if ((selectedDays[it.day] || 'N/D') === it.value) { done++; okItems.push(it); } else { fail.push(it.day); why = why || lastMsg; }
               } else {
                 await handleDayClick(it.day, it.dateStr, it.el);
-                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) done++; else { fail.push(it.day); why = why || lastMsg; }
+                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) { done++; okItems.push(it); } else { fail.push(it.day); why = why || lastMsg; }
               }
             } catch (e) { fail.push(it.day); why = why || lastMsg; }
           }
@@ -10086,8 +10246,88 @@
           bar.querySelectorAll('button').forEach(b => b.disabled = false);
           ok.textContent = 'Submeter';
           update();
+          if (okItems.length) notify(okItems);
           if (!fail.length) toast(`Disponibilidades gravadas com sucesso (${plural(done, 'alteração', 'alterações')}).`);
           else toast(`Gravadas ${done} de ${items.length}. Não foi possível gravar ${fail.length === 1 ? 'o dia' : 'os dias'} ${fail.join(', ')}.` + (why ? `\n${why}` : ''));
+        }
+        /* ===== AVISO (só informativo): push aos chefes de secção + email (PARA chefes, CC o próprio) =====
+           A base de dados (SQL 143) devolve numa só ida o elemento, os chefes da sua secção e os dados da corporação. */
+        const KIND = (document.title.split('Disponibilidades')[1] || '').trim() || 'Disponibilidades';
+        const DEC_NAME = {ED: 'ECIN Dia', EN: 'ECIN Noite', ET: 'ECIN 24h'};
+        const PENDING_KIND = KIND === 'Extras';   /* os extras ficam por decidir: ainda não estão na escala */
+        const ranges = list => { const d = [...new Set(list)].sort((x, y) => x - y), r = [];
+          for (let i = 0; i < d.length; i++) { let j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; r.push(i === j ? `${d[i]}` : j === i + 1 ? `${d[i]}, ${d[j]}` : `${d[i]} a ${d[j]}`); i = j; }
+          return r.join(', '); };
+        function notify(items) {
+          (async () => {
+            try {
+              const mi = currentMonthIndex, yTxt = (document.getElementById('calendarHeader').textContent || '').trim();
+              const per = (yTxt || MONTHS[mi]).replace(/\s+(\d{4})$/, ' de $1');
+              const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cb360_disp_notify_info`, {method: 'POST', headers: getSupabaseHeaders(), keepalive: true, body: '{}'});
+              if (!r.ok) return;
+              const d = await r.json();
+              if (!d || !d.me) return;
+              const me = d.me, c = d.corp || {}, chiefs = Array.isArray(d.chiefs) ? d.chiefs : [];
+              const e = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+              const name = me.name || me.abv_name || `Nº ${me.n_int}`;
+              /* o que mudou + o que fica registado no mês */
+              const lines = [], short = [];
+              let total;
+              if (MODE === 'dec') {
+                const by = {}; const rem = [];
+                items.forEach(it => { if (it.value === 'N/D') rem.push(it.day); else (by[it.value] = by[it.value] || []).push(it.day); });
+                Object.keys(by).forEach(v => { lines.push([DEC_NAME[v] || v, ranges(by[v])]); short.push(`${DEC_NAME[v] || v}: ${ranges(by[v])}`); });
+                if (rem.length) { lines.push(['Removidos', ranges(rem)]); short.push(`removidos: ${ranges(rem)}`); }
+                const now = {}; Object.keys(selectedDays).forEach(k => { const v = selectedDays[k]; (now[v] = now[v] || []).push(Number(k)); });
+                total = Object.keys(now).map(v => `${DEC_NAME[v] || v}: ${ranges(now[v])}`).join(' · ') || 'nenhum';
+              } else {
+                const add = items.filter(it => it.want === 'add').map(it => it.day), rem = items.filter(it => it.want === 'del').map(it => it.day);
+                if (add.length) { lines.push(['Adicionados', `${ranges(add)} (${add.length} dia${add.length === 1 ? '' : 's'})`]); short.push(`+${ranges(add)}`); }
+                if (rem.length) { lines.push(['Removidos', `${ranges(rem)} (${rem.length} dia${rem.length === 1 ? '' : 's'})`]); short.push(`−${ranges(rem)}`); }
+                const all = selectedDays.map(x => Number(String(x).slice(-2)));
+                total = all.length ? `${ranges(all)} (${all.length} dia${all.length === 1 ? '' : 's'})` : 'nenhum';
+              }
+              /* email: todos os dias disponibilizados no mês, depois de submeter */
+              const allDays = (MODE === 'dec' ? Object.keys(selectedDays) : selectedDays.map(x => String(x).slice(-2))).map(Number).filter(n => n > 0).sort((x, y) => x - y);
+              const daysTxt = allDays.length ? `${allDays.join(', ')} (${allDays.length} Disponibilidade${allDays.length === 1 ? '' : 's'})` : 'Nenhum (0 Disponibilidades)';
+              /* push a cada chefe de secção */
+              chiefs.forEach(ch => {
+                if (!ch || ch.n_int == null) return;
+                fetch('https://cb-360-app.vercel.app/api/sendPush', {
+                  method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                  body: JSON.stringify({recipient_nint: Number(ch.n_int), tipo: 'aviso', sender_name: `Disponibilidades ${KIND}`,
+                                        message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
+                }).catch(() => {});
+              });
+              /* email: PARA os chefes; CC o próprio (sem chefes com email: vai só para o próprio) */
+              const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
+              const to = [...new Set(chiefs.map(ch => String(ch.email || '').trim()).filter(okMail))];
+              const mine = okMail(me.email) ? [String(me.email).trim()] : [];
+              const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
+              if (!recipients.length) return;
+              const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
+              const row = (k, v) => `<tr><td style="padding:6px 14px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top;">${k}</td><td style="padding:6px 0;"><strong>${v}</strong></td></tr>`;
+              const who = `<strong>${e(name)}</strong> (Nº ${e(me.n_int)}${me.section ? `, ${e(me.section)}` : ''})`;
+              const body = `${greet},<br><br>Informa-se que ${who} submeteu as suas disponibilidades para <strong>${e(KIND)}</strong> de <strong>${e(per)}</strong>. ${PENDING_KIND ? 'Os dias ficam a aguardar decisão.' : 'As disponibilidades já estão refletidas na escala.'}<br><br>
+                <table style="border-collapse:collapse;font-size:14px;">
+                  ${row('Elemento', `${e(name)} · Nº ${e(me.n_int)}${me.patent ? ' · ' + e(me.patent) : ''}`)}
+                  ${me.section ? row('Secção', e(me.section)) : ''}
+                  ${row('Disponibilidade', e(KIND))}
+                  ${row('Período', e(per))}
+                  ${row('Dias Disponibilizados', e(daysTxt))}
+                </table><br>
+                Este email é apenas informativo: não é necessária qualquer ação.<br><br>
+                Com os melhores cumprimentos,<br>
+                <span style="font-family:Arial;font-size:10px;color:gray;">Este email foi processado automaticamente por: CB360</span>`;
+              await fetch('https://cb360-online.vercel.app/api/send_email', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                body: JSON.stringify({recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
+                                      title: c.cb_name || '', subtitle: `Disponibilidades · ${KIND}`, logoUrl: c.logo_url || '', corpName: c.cb_name || '',
+                                      corpAddress: c.corp_address || '', corpCp: c.corp_cp || '', corpLocalitie: c.corp_localitie || '',
+                                      corpPhoneMobile: c.corp_phone_mobile || '', corpPhoneLandline: c.corp_phone_landline || '', corpEmail: c.corp_email || ''})
+              });
+            } catch (err) { console.warn('Aviso das disponibilidades:', err); }
+          })();
         }
         document.getElementById('cbsubOk').onclick = submit;
         document.getElementById('cbsubCancel').onclick = cancelAll;
@@ -10873,7 +11113,7 @@
           bar.querySelectorAll('button').forEach(b => b.disabled = true);
           const ok = document.getElementById('cbsubOk'); ok.textContent = 'A gravar…';
           const items = [...P.values()].sort((x, y) => x.day - y.day);
-          let done = 0; const fail = []; let why = '';
+          let done = 0; const fail = [], okItems = []; let why = '';
           for (const it of items) {
             if (!it.el.isConnected) { fail.push(it.day); continue; }
             paintOne(it, false);
@@ -10882,10 +11122,10 @@
               if (MODE === 'dec') {
                 selectedDayElement = it.el; selectedDayNumber = it.day;
                 await confirmDisp(it.value);
-                if ((selectedDays[it.day] || 'N/D') === it.value) done++; else { fail.push(it.day); why = why || lastMsg; }
+                if ((selectedDays[it.day] || 'N/D') === it.value) { done++; okItems.push(it); } else { fail.push(it.day); why = why || lastMsg; }
               } else {
                 await handleDayClick(it.day, it.dateStr, it.el);
-                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) done++; else { fail.push(it.day); why = why || lastMsg; }
+                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) { done++; okItems.push(it); } else { fail.push(it.day); why = why || lastMsg; }
               }
             } catch (e) { fail.push(it.day); why = why || lastMsg; }
           }
@@ -10895,8 +11135,88 @@
           bar.querySelectorAll('button').forEach(b => b.disabled = false);
           ok.textContent = 'Submeter';
           update();
+          if (okItems.length) notify(okItems);
           if (!fail.length) toast(`Disponibilidades gravadas com sucesso (${plural(done, 'alteração', 'alterações')}).`);
           else toast(`Gravadas ${done} de ${items.length}. Não foi possível gravar ${fail.length === 1 ? 'o dia' : 'os dias'} ${fail.join(', ')}.` + (why ? `\n${why}` : ''));
+        }
+        /* ===== AVISO (só informativo): push aos chefes de secção + email (PARA chefes, CC o próprio) =====
+           A base de dados (SQL 143) devolve numa só ida o elemento, os chefes da sua secção e os dados da corporação. */
+        const KIND = (document.title.split('Disponibilidades')[1] || '').trim() || 'Disponibilidades';
+        const DEC_NAME = {ED: 'ECIN Dia', EN: 'ECIN Noite', ET: 'ECIN 24h'};
+        const PENDING_KIND = KIND === 'Extras';   /* os extras ficam por decidir: ainda não estão na escala */
+        const ranges = list => { const d = [...new Set(list)].sort((x, y) => x - y), r = [];
+          for (let i = 0; i < d.length; i++) { let j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; r.push(i === j ? `${d[i]}` : j === i + 1 ? `${d[i]}, ${d[j]}` : `${d[i]} a ${d[j]}`); i = j; }
+          return r.join(', '); };
+        function notify(items) {
+          (async () => {
+            try {
+              const mi = currentMonthIndex, yTxt = (document.getElementById('calendarHeader').textContent || '').trim();
+              const per = (yTxt || MONTHS[mi]).replace(/\s+(\d{4})$/, ' de $1');
+              const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cb360_disp_notify_info`, {method: 'POST', headers: getSupabaseHeaders(), keepalive: true, body: '{}'});
+              if (!r.ok) return;
+              const d = await r.json();
+              if (!d || !d.me) return;
+              const me = d.me, c = d.corp || {}, chiefs = Array.isArray(d.chiefs) ? d.chiefs : [];
+              const e = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+              const name = me.name || me.abv_name || `Nº ${me.n_int}`;
+              /* o que mudou + o que fica registado no mês */
+              const lines = [], short = [];
+              let total;
+              if (MODE === 'dec') {
+                const by = {}; const rem = [];
+                items.forEach(it => { if (it.value === 'N/D') rem.push(it.day); else (by[it.value] = by[it.value] || []).push(it.day); });
+                Object.keys(by).forEach(v => { lines.push([DEC_NAME[v] || v, ranges(by[v])]); short.push(`${DEC_NAME[v] || v}: ${ranges(by[v])}`); });
+                if (rem.length) { lines.push(['Removidos', ranges(rem)]); short.push(`removidos: ${ranges(rem)}`); }
+                const now = {}; Object.keys(selectedDays).forEach(k => { const v = selectedDays[k]; (now[v] = now[v] || []).push(Number(k)); });
+                total = Object.keys(now).map(v => `${DEC_NAME[v] || v}: ${ranges(now[v])}`).join(' · ') || 'nenhum';
+              } else {
+                const add = items.filter(it => it.want === 'add').map(it => it.day), rem = items.filter(it => it.want === 'del').map(it => it.day);
+                if (add.length) { lines.push(['Adicionados', `${ranges(add)} (${add.length} dia${add.length === 1 ? '' : 's'})`]); short.push(`+${ranges(add)}`); }
+                if (rem.length) { lines.push(['Removidos', `${ranges(rem)} (${rem.length} dia${rem.length === 1 ? '' : 's'})`]); short.push(`−${ranges(rem)}`); }
+                const all = selectedDays.map(x => Number(String(x).slice(-2)));
+                total = all.length ? `${ranges(all)} (${all.length} dia${all.length === 1 ? '' : 's'})` : 'nenhum';
+              }
+              /* email: todos os dias disponibilizados no mês, depois de submeter */
+              const allDays = (MODE === 'dec' ? Object.keys(selectedDays) : selectedDays.map(x => String(x).slice(-2))).map(Number).filter(n => n > 0).sort((x, y) => x - y);
+              const daysTxt = allDays.length ? `${allDays.join(', ')} (${allDays.length} Disponibilidade${allDays.length === 1 ? '' : 's'})` : 'Nenhum (0 Disponibilidades)';
+              /* push a cada chefe de secção */
+              chiefs.forEach(ch => {
+                if (!ch || ch.n_int == null) return;
+                fetch('https://cb-360-app.vercel.app/api/sendPush', {
+                  method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                  body: JSON.stringify({recipient_nint: Number(ch.n_int), tipo: 'aviso', sender_name: `Disponibilidades ${KIND}`,
+                                        message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
+                }).catch(() => {});
+              });
+              /* email: PARA os chefes; CC o próprio (sem chefes com email: vai só para o próprio) */
+              const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
+              const to = [...new Set(chiefs.map(ch => String(ch.email || '').trim()).filter(okMail))];
+              const mine = okMail(me.email) ? [String(me.email).trim()] : [];
+              const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
+              if (!recipients.length) return;
+              const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
+              const row = (k, v) => `<tr><td style="padding:6px 14px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top;">${k}</td><td style="padding:6px 0;"><strong>${v}</strong></td></tr>`;
+              const who = `<strong>${e(name)}</strong> (Nº ${e(me.n_int)}${me.section ? `, ${e(me.section)}` : ''})`;
+              const body = `${greet},<br><br>Informa-se que ${who} submeteu as suas disponibilidades para <strong>${e(KIND)}</strong> de <strong>${e(per)}</strong>. ${PENDING_KIND ? 'Os dias ficam a aguardar decisão.' : 'As disponibilidades já estão refletidas na escala.'}<br><br>
+                <table style="border-collapse:collapse;font-size:14px;">
+                  ${row('Elemento', `${e(name)} · Nº ${e(me.n_int)}${me.patent ? ' · ' + e(me.patent) : ''}`)}
+                  ${me.section ? row('Secção', e(me.section)) : ''}
+                  ${row('Disponibilidade', e(KIND))}
+                  ${row('Período', e(per))}
+                  ${row('Dias Disponibilizados', e(daysTxt))}
+                </table><br>
+                Este email é apenas informativo: não é necessária qualquer ação.<br><br>
+                Com os melhores cumprimentos,<br>
+                <span style="font-family:Arial;font-size:10px;color:gray;">Este email foi processado automaticamente por: CB360</span>`;
+              await fetch('https://cb360-online.vercel.app/api/send_email', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                body: JSON.stringify({recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
+                                      title: c.cb_name || '', subtitle: `Disponibilidades · ${KIND}`, logoUrl: c.logo_url || '', corpName: c.cb_name || '',
+                                      corpAddress: c.corp_address || '', corpCp: c.corp_cp || '', corpLocalitie: c.corp_localitie || '',
+                                      corpPhoneMobile: c.corp_phone_mobile || '', corpPhoneLandline: c.corp_phone_landline || '', corpEmail: c.corp_email || ''})
+              });
+            } catch (err) { console.warn('Aviso das disponibilidades:', err); }
+          })();
         }
         document.getElementById('cbsubOk').onclick = submit;
         document.getElementById('cbsubCancel').onclick = cancelAll;
@@ -11706,7 +12026,7 @@
           bar.querySelectorAll('button').forEach(b => b.disabled = true);
           const ok = document.getElementById('cbsubOk'); ok.textContent = 'A gravar…';
           const items = [...P.values()].sort((x, y) => x.day - y.day);
-          let done = 0; const fail = []; let why = '';
+          let done = 0; const fail = [], okItems = []; let why = '';
           for (const it of items) {
             if (!it.el.isConnected) { fail.push(it.day); continue; }
             paintOne(it, false);
@@ -11715,10 +12035,10 @@
               if (MODE === 'dec') {
                 selectedDayElement = it.el; selectedDayNumber = it.day;
                 await confirmDisp(it.value);
-                if ((selectedDays[it.day] || 'N/D') === it.value) done++; else { fail.push(it.day); why = why || lastMsg; }
+                if ((selectedDays[it.day] || 'N/D') === it.value) { done++; okItems.push(it); } else { fail.push(it.day); why = why || lastMsg; }
               } else {
                 await handleDayClick(it.day, it.dateStr, it.el);
-                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) done++; else { fail.push(it.day); why = why || lastMsg; }
+                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) { done++; okItems.push(it); } else { fail.push(it.day); why = why || lastMsg; }
               }
             } catch (e) { fail.push(it.day); why = why || lastMsg; }
           }
@@ -11728,8 +12048,88 @@
           bar.querySelectorAll('button').forEach(b => b.disabled = false);
           ok.textContent = 'Submeter';
           update();
+          if (okItems.length) notify(okItems);
           if (!fail.length) toast(`Disponibilidades gravadas com sucesso (${plural(done, 'alteração', 'alterações')}).`);
           else toast(`Gravadas ${done} de ${items.length}. Não foi possível gravar ${fail.length === 1 ? 'o dia' : 'os dias'} ${fail.join(', ')}.` + (why ? `\n${why}` : ''));
+        }
+        /* ===== AVISO (só informativo): push aos chefes de secção + email (PARA chefes, CC o próprio) =====
+           A base de dados (SQL 143) devolve numa só ida o elemento, os chefes da sua secção e os dados da corporação. */
+        const KIND = (document.title.split('Disponibilidades')[1] || '').trim() || 'Disponibilidades';
+        const DEC_NAME = {ED: 'ECIN Dia', EN: 'ECIN Noite', ET: 'ECIN 24h'};
+        const PENDING_KIND = KIND === 'Extras';   /* os extras ficam por decidir: ainda não estão na escala */
+        const ranges = list => { const d = [...new Set(list)].sort((x, y) => x - y), r = [];
+          for (let i = 0; i < d.length; i++) { let j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; r.push(i === j ? `${d[i]}` : j === i + 1 ? `${d[i]}, ${d[j]}` : `${d[i]} a ${d[j]}`); i = j; }
+          return r.join(', '); };
+        function notify(items) {
+          (async () => {
+            try {
+              const mi = currentMonthIndex, yTxt = (document.getElementById('calendarHeader').textContent || '').trim();
+              const per = (yTxt || MONTHS[mi]).replace(/\s+(\d{4})$/, ' de $1');
+              const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/cb360_disp_notify_info`, {method: 'POST', headers: getSupabaseHeaders(), keepalive: true, body: '{}'});
+              if (!r.ok) return;
+              const d = await r.json();
+              if (!d || !d.me) return;
+              const me = d.me, c = d.corp || {}, chiefs = Array.isArray(d.chiefs) ? d.chiefs : [];
+              const e = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+              const name = me.name || me.abv_name || `Nº ${me.n_int}`;
+              /* o que mudou + o que fica registado no mês */
+              const lines = [], short = [];
+              let total;
+              if (MODE === 'dec') {
+                const by = {}; const rem = [];
+                items.forEach(it => { if (it.value === 'N/D') rem.push(it.day); else (by[it.value] = by[it.value] || []).push(it.day); });
+                Object.keys(by).forEach(v => { lines.push([DEC_NAME[v] || v, ranges(by[v])]); short.push(`${DEC_NAME[v] || v}: ${ranges(by[v])}`); });
+                if (rem.length) { lines.push(['Removidos', ranges(rem)]); short.push(`removidos: ${ranges(rem)}`); }
+                const now = {}; Object.keys(selectedDays).forEach(k => { const v = selectedDays[k]; (now[v] = now[v] || []).push(Number(k)); });
+                total = Object.keys(now).map(v => `${DEC_NAME[v] || v}: ${ranges(now[v])}`).join(' · ') || 'nenhum';
+              } else {
+                const add = items.filter(it => it.want === 'add').map(it => it.day), rem = items.filter(it => it.want === 'del').map(it => it.day);
+                if (add.length) { lines.push(['Adicionados', `${ranges(add)} (${add.length} dia${add.length === 1 ? '' : 's'})`]); short.push(`+${ranges(add)}`); }
+                if (rem.length) { lines.push(['Removidos', `${ranges(rem)} (${rem.length} dia${rem.length === 1 ? '' : 's'})`]); short.push(`−${ranges(rem)}`); }
+                const all = selectedDays.map(x => Number(String(x).slice(-2)));
+                total = all.length ? `${ranges(all)} (${all.length} dia${all.length === 1 ? '' : 's'})` : 'nenhum';
+              }
+              /* email: todos os dias disponibilizados no mês, depois de submeter */
+              const allDays = (MODE === 'dec' ? Object.keys(selectedDays) : selectedDays.map(x => String(x).slice(-2))).map(Number).filter(n => n > 0).sort((x, y) => x - y);
+              const daysTxt = allDays.length ? `${allDays.join(', ')} (${allDays.length} Disponibilidade${allDays.length === 1 ? '' : 's'})` : 'Nenhum (0 Disponibilidades)';
+              /* push a cada chefe de secção */
+              chiefs.forEach(ch => {
+                if (!ch || ch.n_int == null) return;
+                fetch('https://cb-360-app.vercel.app/api/sendPush', {
+                  method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                  body: JSON.stringify({recipient_nint: Number(ch.n_int), tipo: 'aviso', sender_name: `Disponibilidades ${KIND}`,
+                                        message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
+                }).catch(() => {});
+              });
+              /* email: PARA os chefes; CC o próprio (sem chefes com email: vai só para o próprio) */
+              const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
+              const to = [...new Set(chiefs.map(ch => String(ch.email || '').trim()).filter(okMail))];
+              const mine = okMail(me.email) ? [String(me.email).trim()] : [];
+              const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
+              if (!recipients.length) return;
+              const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
+              const row = (k, v) => `<tr><td style="padding:6px 14px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top;">${k}</td><td style="padding:6px 0;"><strong>${v}</strong></td></tr>`;
+              const who = `<strong>${e(name)}</strong> (Nº ${e(me.n_int)}${me.section ? `, ${e(me.section)}` : ''})`;
+              const body = `${greet},<br><br>Informa-se que ${who} submeteu as suas disponibilidades para <strong>${e(KIND)}</strong> de <strong>${e(per)}</strong>. ${PENDING_KIND ? 'Os dias ficam a aguardar decisão.' : 'As disponibilidades já estão refletidas na escala.'}<br><br>
+                <table style="border-collapse:collapse;font-size:14px;">
+                  ${row('Elemento', `${e(name)} · Nº ${e(me.n_int)}${me.patent ? ' · ' + e(me.patent) : ''}`)}
+                  ${me.section ? row('Secção', e(me.section)) : ''}
+                  ${row('Disponibilidade', e(KIND))}
+                  ${row('Período', e(per))}
+                  ${row('Dias Disponibilizados', e(daysTxt))}
+                </table><br>
+                Este email é apenas informativo: não é necessária qualquer ação.<br><br>
+                Com os melhores cumprimentos,<br>
+                <span style="font-family:Arial;font-size:10px;color:gray;">Este email foi processado automaticamente por: CB360</span>`;
+              await fetch('https://cb360-online.vercel.app/api/send_email', {
+                method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                body: JSON.stringify({recipients, ccRecipients: cc, bccRecipients: [], emailSubject: `Disponibilidades ${KIND} - ${name} - ${per}`, emailBody: body.replace(/\n\s*/g, ''),
+                                      title: c.cb_name || '', subtitle: `Disponibilidades · ${KIND}`, logoUrl: c.logo_url || '', corpName: c.cb_name || '',
+                                      corpAddress: c.corp_address || '', corpCp: c.corp_cp || '', corpLocalitie: c.corp_localitie || '',
+                                      corpPhoneMobile: c.corp_phone_mobile || '', corpPhoneLandline: c.corp_phone_landline || '', corpEmail: c.corp_email || ''})
+              });
+            } catch (err) { console.warn('Aviso das disponibilidades:', err); }
+          })();
         }
         document.getElementById('cbsubOk').onclick = submit;
         document.getElementById('cbsubCancel').onclick = cancelAll;
