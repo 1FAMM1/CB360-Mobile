@@ -8298,7 +8298,8 @@
            A base de dados (SQL 143) devolve numa só ida o elemento, os chefes da sua secção e os dados da corporação. */
         const KIND = (document.title.split('Disponibilidades')[1] || '').trim() || 'Disponibilidades';
         const DEC_NAME = {ED: 'ECIN Dia', EN: 'ECIN Noite', ET: 'ECIN 24h'};
-        const PENDING_KIND = KIND === 'Extras';   /* os extras ficam por decidir: ainda não estão na escala */
+        const PENDING_KIND = KIND === 'Extras';
+        const IS_PIQ = KIND === 'Piquetes';       /* Piquetes: secção + chefes (push e email) · DECIR/OPAT/SBA/Extras: Emails Config. decir_disp */   /* os extras ficam por decidir: ainda não estão na escala */
         const ranges = list => { const d = [...new Set(list)].sort((x, y) => x - y), r = [];
           for (let i = 0; i < d.length; i++) { let j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; r.push(i === j ? `${d[i]}` : j === i + 1 ? `${d[i]}, ${d[j]}` : `${d[i]} a ${d[j]}`); i = j; }
           return r.join(', '); };
@@ -8334,8 +8335,8 @@
               /* email: todos os dias disponibilizados no mês, depois de submeter */
               const allDays = (MODE === 'dec' ? Object.keys(selectedDays) : selectedDays.map(x => String(x).slice(-2))).map(Number).filter(n => n > 0).sort((x, y) => x - y);
               const daysTxt = allDays.length ? `${allDays.join(', ')} (${allDays.length} Disponibilidade${allDays.length === 1 ? '' : 's'})` : 'Nenhum (0 Disponibilidades)';
-              /* push a cada chefe de secção */
-              chiefs.forEach(ch => {
+              /* push a cada chefe de secção (só Piquetes) */
+              if (IS_PIQ) chiefs.forEach(ch => {
                 if (!ch || ch.n_int == null) return;
                 fetch('https://cb-360-app.vercel.app/api/sendPush', {
                   method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
@@ -8343,12 +8344,17 @@
                                         message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
                 }).catch(() => {});
               });
-              /* email: PARA a secção (mesmo email das férias) + chefes; CC o próprio (sem nenhum: vai só para o próprio) */
+              /* email · Piquetes: PARA a secção (mesmo email das férias) + chefes; CC o próprio
+                       · DECIR/OPAT/SBA/Extras: PARA decir_disp_mail_to; CC decir_disp_mail_cc + o próprio
+                       (sem destinatários configurados: vai só para o próprio) */
               const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
               const secMails = Array.isArray(d.section_mails) ? d.section_mails : [];
-              const to = [...new Set([...secMails, ...chiefs.map(ch => ch.email)].map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const norm = l => [...new Set((Array.isArray(l) ? l : []).map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const to = IS_PIQ ? norm([...secMails, ...chiefs.map(ch => ch.email)]) : norm(d.disp_to);
               const mine = okMail(me.email) ? [String(me.email).trim().toLowerCase()] : [];
-              const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
+              const ccBase = IS_PIQ ? [] : norm(d.disp_cc);
+              const recipients = to.length ? to : mine;
+              const cc = [...new Set([...ccBase, ...(to.length ? mine : [])])].filter(m => !recipients.includes(m));
               if (!recipients.length) return;
               const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
               const row = (k, v) => `<tr><td style="padding:6px 14px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top;">${k}</td><td style="padding:6px 0;"><strong>${v}</strong></td></tr>`;
@@ -9249,7 +9255,8 @@
            A base de dados (SQL 143) devolve numa só ida o elemento, os chefes da sua secção e os dados da corporação. */
         const KIND = (document.title.split('Disponibilidades')[1] || '').trim() || 'Disponibilidades';
         const DEC_NAME = {ED: 'ECIN Dia', EN: 'ECIN Noite', ET: 'ECIN 24h'};
-        const PENDING_KIND = KIND === 'Extras';   /* os extras ficam por decidir: ainda não estão na escala */
+        const PENDING_KIND = KIND === 'Extras';
+        const IS_PIQ = KIND === 'Piquetes';       /* Piquetes: secção + chefes (push e email) · DECIR/OPAT/SBA/Extras: Emails Config. decir_disp */   /* os extras ficam por decidir: ainda não estão na escala */
         const ranges = list => { const d = [...new Set(list)].sort((x, y) => x - y), r = [];
           for (let i = 0; i < d.length; i++) { let j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; r.push(i === j ? `${d[i]}` : j === i + 1 ? `${d[i]}, ${d[j]}` : `${d[i]} a ${d[j]}`); i = j; }
           return r.join(', '); };
@@ -9285,8 +9292,8 @@
               /* email: todos os dias disponibilizados no mês, depois de submeter */
               const allDays = (MODE === 'dec' ? Object.keys(selectedDays) : selectedDays.map(x => String(x).slice(-2))).map(Number).filter(n => n > 0).sort((x, y) => x - y);
               const daysTxt = allDays.length ? `${allDays.join(', ')} (${allDays.length} Disponibilidade${allDays.length === 1 ? '' : 's'})` : 'Nenhum (0 Disponibilidades)';
-              /* push a cada chefe de secção */
-              chiefs.forEach(ch => {
+              /* push a cada chefe de secção (só Piquetes) */
+              if (IS_PIQ) chiefs.forEach(ch => {
                 if (!ch || ch.n_int == null) return;
                 fetch('https://cb-360-app.vercel.app/api/sendPush', {
                   method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
@@ -9294,12 +9301,17 @@
                                         message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
                 }).catch(() => {});
               });
-              /* email: PARA a secção (mesmo email das férias) + chefes; CC o próprio (sem nenhum: vai só para o próprio) */
+              /* email · Piquetes: PARA a secção (mesmo email das férias) + chefes; CC o próprio
+                       · DECIR/OPAT/SBA/Extras: PARA decir_disp_mail_to; CC decir_disp_mail_cc + o próprio
+                       (sem destinatários configurados: vai só para o próprio) */
               const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
               const secMails = Array.isArray(d.section_mails) ? d.section_mails : [];
-              const to = [...new Set([...secMails, ...chiefs.map(ch => ch.email)].map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const norm = l => [...new Set((Array.isArray(l) ? l : []).map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const to = IS_PIQ ? norm([...secMails, ...chiefs.map(ch => ch.email)]) : norm(d.disp_to);
               const mine = okMail(me.email) ? [String(me.email).trim().toLowerCase()] : [];
-              const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
+              const ccBase = IS_PIQ ? [] : norm(d.disp_cc);
+              const recipients = to.length ? to : mine;
+              const cc = [...new Set([...ccBase, ...(to.length ? mine : [])])].filter(m => !recipients.includes(m));
               if (!recipients.length) return;
               const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
               const row = (k, v) => `<tr><td style="padding:6px 14px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top;">${k}</td><td style="padding:6px 0;"><strong>${v}</strong></td></tr>`;
@@ -10256,7 +10268,8 @@
            A base de dados (SQL 143) devolve numa só ida o elemento, os chefes da sua secção e os dados da corporação. */
         const KIND = (document.title.split('Disponibilidades')[1] || '').trim() || 'Disponibilidades';
         const DEC_NAME = {ED: 'ECIN Dia', EN: 'ECIN Noite', ET: 'ECIN 24h'};
-        const PENDING_KIND = KIND === 'Extras';   /* os extras ficam por decidir: ainda não estão na escala */
+        const PENDING_KIND = KIND === 'Extras';
+        const IS_PIQ = KIND === 'Piquetes';       /* Piquetes: secção + chefes (push e email) · DECIR/OPAT/SBA/Extras: Emails Config. decir_disp */   /* os extras ficam por decidir: ainda não estão na escala */
         const ranges = list => { const d = [...new Set(list)].sort((x, y) => x - y), r = [];
           for (let i = 0; i < d.length; i++) { let j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; r.push(i === j ? `${d[i]}` : j === i + 1 ? `${d[i]}, ${d[j]}` : `${d[i]} a ${d[j]}`); i = j; }
           return r.join(', '); };
@@ -10292,8 +10305,8 @@
               /* email: todos os dias disponibilizados no mês, depois de submeter */
               const allDays = (MODE === 'dec' ? Object.keys(selectedDays) : selectedDays.map(x => String(x).slice(-2))).map(Number).filter(n => n > 0).sort((x, y) => x - y);
               const daysTxt = allDays.length ? `${allDays.join(', ')} (${allDays.length} Disponibilidade${allDays.length === 1 ? '' : 's'})` : 'Nenhum (0 Disponibilidades)';
-              /* push a cada chefe de secção */
-              chiefs.forEach(ch => {
+              /* push a cada chefe de secção (só Piquetes) */
+              if (IS_PIQ) chiefs.forEach(ch => {
                 if (!ch || ch.n_int == null) return;
                 fetch('https://cb-360-app.vercel.app/api/sendPush', {
                   method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
@@ -10301,12 +10314,17 @@
                                         message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
                 }).catch(() => {});
               });
-              /* email: PARA a secção (mesmo email das férias) + chefes; CC o próprio (sem nenhum: vai só para o próprio) */
+              /* email · Piquetes: PARA a secção (mesmo email das férias) + chefes; CC o próprio
+                       · DECIR/OPAT/SBA/Extras: PARA decir_disp_mail_to; CC decir_disp_mail_cc + o próprio
+                       (sem destinatários configurados: vai só para o próprio) */
               const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
               const secMails = Array.isArray(d.section_mails) ? d.section_mails : [];
-              const to = [...new Set([...secMails, ...chiefs.map(ch => ch.email)].map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const norm = l => [...new Set((Array.isArray(l) ? l : []).map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const to = IS_PIQ ? norm([...secMails, ...chiefs.map(ch => ch.email)]) : norm(d.disp_to);
               const mine = okMail(me.email) ? [String(me.email).trim().toLowerCase()] : [];
-              const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
+              const ccBase = IS_PIQ ? [] : norm(d.disp_cc);
+              const recipients = to.length ? to : mine;
+              const cc = [...new Set([...ccBase, ...(to.length ? mine : [])])].filter(m => !recipients.includes(m));
               if (!recipients.length) return;
               const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
               const row = (k, v) => `<tr><td style="padding:6px 14px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top;">${k}</td><td style="padding:6px 0;"><strong>${v}</strong></td></tr>`;
@@ -11146,7 +11164,8 @@
            A base de dados (SQL 143) devolve numa só ida o elemento, os chefes da sua secção e os dados da corporação. */
         const KIND = (document.title.split('Disponibilidades')[1] || '').trim() || 'Disponibilidades';
         const DEC_NAME = {ED: 'ECIN Dia', EN: 'ECIN Noite', ET: 'ECIN 24h'};
-        const PENDING_KIND = KIND === 'Extras';   /* os extras ficam por decidir: ainda não estão na escala */
+        const PENDING_KIND = KIND === 'Extras';
+        const IS_PIQ = KIND === 'Piquetes';       /* Piquetes: secção + chefes (push e email) · DECIR/OPAT/SBA/Extras: Emails Config. decir_disp */   /* os extras ficam por decidir: ainda não estão na escala */
         const ranges = list => { const d = [...new Set(list)].sort((x, y) => x - y), r = [];
           for (let i = 0; i < d.length; i++) { let j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; r.push(i === j ? `${d[i]}` : j === i + 1 ? `${d[i]}, ${d[j]}` : `${d[i]} a ${d[j]}`); i = j; }
           return r.join(', '); };
@@ -11182,8 +11201,8 @@
               /* email: todos os dias disponibilizados no mês, depois de submeter */
               const allDays = (MODE === 'dec' ? Object.keys(selectedDays) : selectedDays.map(x => String(x).slice(-2))).map(Number).filter(n => n > 0).sort((x, y) => x - y);
               const daysTxt = allDays.length ? `${allDays.join(', ')} (${allDays.length} Disponibilidade${allDays.length === 1 ? '' : 's'})` : 'Nenhum (0 Disponibilidades)';
-              /* push a cada chefe de secção */
-              chiefs.forEach(ch => {
+              /* push a cada chefe de secção (só Piquetes) */
+              if (IS_PIQ) chiefs.forEach(ch => {
                 if (!ch || ch.n_int == null) return;
                 fetch('https://cb-360-app.vercel.app/api/sendPush', {
                   method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
@@ -11191,12 +11210,17 @@
                                         message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
                 }).catch(() => {});
               });
-              /* email: PARA a secção (mesmo email das férias) + chefes; CC o próprio (sem nenhum: vai só para o próprio) */
+              /* email · Piquetes: PARA a secção (mesmo email das férias) + chefes; CC o próprio
+                       · DECIR/OPAT/SBA/Extras: PARA decir_disp_mail_to; CC decir_disp_mail_cc + o próprio
+                       (sem destinatários configurados: vai só para o próprio) */
               const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
               const secMails = Array.isArray(d.section_mails) ? d.section_mails : [];
-              const to = [...new Set([...secMails, ...chiefs.map(ch => ch.email)].map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const norm = l => [...new Set((Array.isArray(l) ? l : []).map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const to = IS_PIQ ? norm([...secMails, ...chiefs.map(ch => ch.email)]) : norm(d.disp_to);
               const mine = okMail(me.email) ? [String(me.email).trim().toLowerCase()] : [];
-              const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
+              const ccBase = IS_PIQ ? [] : norm(d.disp_cc);
+              const recipients = to.length ? to : mine;
+              const cc = [...new Set([...ccBase, ...(to.length ? mine : [])])].filter(m => !recipients.includes(m));
               if (!recipients.length) return;
               const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
               const row = (k, v) => `<tr><td style="padding:6px 14px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top;">${k}</td><td style="padding:6px 0;"><strong>${v}</strong></td></tr>`;
@@ -12060,7 +12084,8 @@
            A base de dados (SQL 143) devolve numa só ida o elemento, os chefes da sua secção e os dados da corporação. */
         const KIND = (document.title.split('Disponibilidades')[1] || '').trim() || 'Disponibilidades';
         const DEC_NAME = {ED: 'ECIN Dia', EN: 'ECIN Noite', ET: 'ECIN 24h'};
-        const PENDING_KIND = KIND === 'Extras';   /* os extras ficam por decidir: ainda não estão na escala */
+        const PENDING_KIND = KIND === 'Extras';
+        const IS_PIQ = KIND === 'Piquetes';       /* Piquetes: secção + chefes (push e email) · DECIR/OPAT/SBA/Extras: Emails Config. decir_disp */   /* os extras ficam por decidir: ainda não estão na escala */
         const ranges = list => { const d = [...new Set(list)].sort((x, y) => x - y), r = [];
           for (let i = 0; i < d.length; i++) { let j = i; while (j + 1 < d.length && d[j + 1] === d[j] + 1) j++; r.push(i === j ? `${d[i]}` : j === i + 1 ? `${d[i]}, ${d[j]}` : `${d[i]} a ${d[j]}`); i = j; }
           return r.join(', '); };
@@ -12096,8 +12121,8 @@
               /* email: todos os dias disponibilizados no mês, depois de submeter */
               const allDays = (MODE === 'dec' ? Object.keys(selectedDays) : selectedDays.map(x => String(x).slice(-2))).map(Number).filter(n => n > 0).sort((x, y) => x - y);
               const daysTxt = allDays.length ? `${allDays.join(', ')} (${allDays.length} Disponibilidade${allDays.length === 1 ? '' : 's'})` : 'Nenhum (0 Disponibilidades)';
-              /* push a cada chefe de secção */
-              chiefs.forEach(ch => {
+              /* push a cada chefe de secção (só Piquetes) */
+              if (IS_PIQ) chiefs.forEach(ch => {
                 if (!ch || ch.n_int == null) return;
                 fetch('https://cb-360-app.vercel.app/api/sendPush', {
                   method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
@@ -12105,12 +12130,17 @@
                                         message_text: `${me.abv_name || name} submeteu as disponibilidades de ${KIND} para ${per} (${short.join(' · ')}). ${PENDING_KIND ? 'Ficam a aguardar decisão.' : 'Já estão refletidas na escala.'}`})
                 }).catch(() => {});
               });
-              /* email: PARA a secção (mesmo email das férias) + chefes; CC o próprio (sem nenhum: vai só para o próprio) */
+              /* email · Piquetes: PARA a secção (mesmo email das férias) + chefes; CC o próprio
+                       · DECIR/OPAT/SBA/Extras: PARA decir_disp_mail_to; CC decir_disp_mail_cc + o próprio
+                       (sem destinatários configurados: vai só para o próprio) */
               const okMail = m => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(m || '').trim());
               const secMails = Array.isArray(d.section_mails) ? d.section_mails : [];
-              const to = [...new Set([...secMails, ...chiefs.map(ch => ch.email)].map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const norm = l => [...new Set((Array.isArray(l) ? l : []).map(m => String(m || '').trim().toLowerCase()).filter(okMail))];
+              const to = IS_PIQ ? norm([...secMails, ...chiefs.map(ch => ch.email)]) : norm(d.disp_to);
               const mine = okMail(me.email) ? [String(me.email).trim().toLowerCase()] : [];
-              const recipients = to.length ? to : mine, cc = to.length ? mine.filter(m => !to.includes(m)) : [];
+              const ccBase = IS_PIQ ? [] : norm(d.disp_cc);
+              const recipients = to.length ? to : mine;
+              const cc = [...new Set([...ccBase, ...(to.length ? mine : [])])].filter(m => !recipients.includes(m));
               if (!recipients.length) return;
               const h = new Date().getHours(), greet = h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
               const row = (k, v) => `<tr><td style="padding:6px 14px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top;">${k}</td><td style="padding:6px 0;"><strong>${v}</strong></td></tr>`;
@@ -40337,7 +40367,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.53 - 2026-12-24 - Disponibilidades com Submeter; POSIT nao salta; avisos do login no topo';
+  window.CB360_BUILD='v23.54 - 2026-12-24 - Avisos das disponibilidades: Piquetes para a seccao e chefes; DECIR, OPAT, SBA e Extras para os emails DECIR';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
