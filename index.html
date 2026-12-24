@@ -316,7 +316,7 @@
     });
     function showToast(message, duration = 2000, type = "error") {
         /* aviso único da app (ver __cbToast no shell) */
-        if (window.parent.__cbToast) window.parent.__cbToast(message, arguments.length > 2 ? type : null, duration);
+        if (window.parent.__cbToast) window.parent.__cbToast(message, arguments.length > 2 ? type : null, duration, 'top');
       }
     document.getElementById('login-footer-year').textContent = new Date().getFullYear();
   <\/script>
@@ -8037,6 +8037,7 @@
               : "Não pode efetuar alteração às disponibilidades do mês atual. Use a opção TROCAS DE SERVIÇO para efetuar uma troca com outro Bombeiro.");
           }
         }
+        if (!window.__cbSubmitting && window.__cbSubPend) return window.__cbSubPend(day, dateStr, element);   /* v23.53: só marca; grava no Submeter */
         element.classList.add('processing');
         try {
           if (selectedDays.includes(dateStr)) {
@@ -8131,6 +8132,205 @@
           if (currentMonthIndex === null) window.applyMonthsCentering();
         });
       });
+    <\/script>
+    <\script>
+      /* ===== SUBMETER (v23.53): tocar nos dias só marca; grava tudo de uma vez no botão Submeter =====
+         Usa a gravação/validação já existente da página (handleDayClick / confirmDisp) no momento de submeter. */
+      (function () {
+        const MODE = document.body.dataset.cbsub || 'list';            /* 'list' (OPAT, SBA, Piquetes, Extras) ou 'dec' (DECIR) */
+        const P = new Map();                                            /* alterações por submeter */
+        let busy = false, lastMsg = '', subPushed = false;
+        const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+        const DEC_CLS = {ED: 'disp-D', EN: 'disp-N', ET: 'disp-DN'};
+        const css = document.createElement('style');
+        css.textContent = `
+          .calendar-day.pend-add {background: rgba(46,125,50,.14) !important; color: #2e7d32 !important; outline: 2px dashed #2e7d32; outline-offset: -2px; font-weight: 800;}
+          .dark-mode .calendar-day.pend-add {color: #81c784 !important; outline-color: #81c784;}
+          .calendar-day.pend-set {outline: 2px dashed #2e7d32; outline-offset: -2px;}
+          .dark-mode .calendar-day.pend-set {outline-color: #81c784;}
+          .calendar-day.pend-del {opacity: .45; text-decoration: line-through; outline: 2px dashed #c62828; outline-offset: -2px;}
+          .cbsub-monthbar {display: none; width: 100%; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); box-shadow: var(--sh-sm);
+                           padding: 9px 12px; font-family: 'Inter', sans-serif; cursor: pointer; flex-shrink: 0;}
+          .cbsub-monthbar .material-icons {font-size: 20px; color: var(--red-icon);}
+          .cbsub-monthbar b {flex: 1; font-size: 14px; font-weight: 700; color: var(--red); text-align: left;}
+          .cbsub-monthbar span.t {font-size: 11.5px; font-weight: 600; color: var(--txt-3);}
+          body.cbsub-month .cbsub-monthbar {display: flex;}
+          body.cbsub-month .months-card, body.cbsub-month .cbsub-hide, body.cbsub-month .calendar-header {display: none !important;}
+          .cbsub-bar {position: fixed; left: 0; right: 0; bottom: var(--footer-h); z-index: 99; background: var(--surface); border-top: 1px solid var(--border);
+                      box-shadow: 0 -4px 14px rgba(0,0,0,.14); padding: 10px 14px; display: flex; align-items: center; gap: 8px;
+                      transform: translateY(130%); transition: transform .25s cubic-bezier(.16,1,.3,1); font-family: 'Inter', sans-serif;}
+          body.cbsub-has .cbsub-bar {transform: none;}
+          body.cbsub-has .main-content {padding-bottom: calc(var(--footer-h) + 84px);}
+          .cbsub-info {flex: 1; min-width: 0; font-size: 12px; color: var(--txt-2); line-height: 1.35;}
+          .cbsub-info b {display: block; font-size: 13px; color: var(--txt-1);}
+          .cbsub-info .a {color: #2e7d32; font-weight: 800;} .cbsub-info .c {color: #b26a00; font-weight: 800;} .cbsub-info .d {color: #c62828; font-weight: 800;}
+          .dark-mode .cbsub-info .a {color: #81c784;}
+          .cbsub-btn {border: 0; border-radius: 10px; padding: 10px 13px; font: 700 13px 'Inter', sans-serif; cursor: pointer; flex-shrink: 0;}
+          .cbsub-btn:disabled {opacity: .55;}
+          .cbsub-cancel {background: var(--surface-2); color: var(--txt-2);}
+          .cbsub-ok {background: linear-gradient(to right, var(--red-dark), var(--red)); color: #fff;}
+          body.cbsub-busy .calendar-grid {pointer-events: none; opacity: .7;}
+          .cbsub-dlg {display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.45); align-items: center; justify-content: center; padding: 20px;}
+          .cbsub-dlg.show {display: flex;}
+          .cbsub-dlg > div {background: var(--surface); border-radius: var(--r-lg); padding: 18px; width: 100%; max-width: 340px; box-shadow: var(--sh-lg); font-family: 'Inter', sans-serif; text-align: center;}
+          .cbsub-dlg p {font-size: 14px; color: var(--txt-1); margin-bottom: 14px; line-height: 1.45;}
+          .cbsub-dlg .row {display: flex; flex-direction: column; gap: 8px;}`;
+        document.head.appendChild(css);
+        /* barra do mês escolhido (substitui a grelha dos meses) */
+        const outer = document.getElementById('calendarOuter');
+        const mbar = document.createElement('div');
+        mbar.className = 'cbsub-monthbar';
+        mbar.innerHTML = '<span class="material-icons">chevron_left</span><b></b><span class="t">Mudar mês</span><span class="material-icons">grid_view</span>';
+        outer.parentNode.insertBefore(mbar, outer);
+        const head = document.querySelector('.main-content > div:first-child');
+        if (head && head !== outer) head.classList.add('cbsub-hide');
+        /* barra Submeter */
+        const bar = document.createElement('div');
+        bar.className = 'cbsub-bar';
+        bar.innerHTML = '<div class="cbsub-info"><b>Alterações por submeter</b><span id="cbsubTxt"></span></div>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" id="cbsubCancel">Anular</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-ok" id="cbsubOk">Submeter</button>';
+        document.body.appendChild(bar);
+        /* aviso ao sair com alterações por submeter */
+        const dlg = document.createElement('div');
+        dlg.className = 'cbsub-dlg';
+        dlg.innerHTML = '<div><p id="cbsubDlgTxt"></p><div class="row">' +
+                        '<button type="button" class="cbsub-btn cbsub-ok" data-a="ok">Submeter</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" data-a="stay">Continuar a editar</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" data-a="drop">Sair sem gravar</button></div></div>';
+        document.body.appendChild(dlg);
+        const toast = m => { try { window.parent.__cbToast(m); } catch (_) {} };
+        const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+        /* guarda a última mensagem da página (motivo de um dia não gravado) */
+        const pageToast = window.showToast;
+        window.showToast = function (m) { if (window.__cbSubmitting) { lastMsg = String(m || ''); return; } return pageToast.apply(this, arguments); };
+        function counts() {
+          let a = 0, c = 0, d = 0;
+          P.forEach(it => { if (MODE === 'dec') { if (it.value === 'N/D') d++; else if (it.orig) c++; else a++; } else if (it.want === 'add') a++; else d++; });
+          return {a, c, d};
+        }
+        function update() {
+          const n = P.size, k = counts();
+          document.body.classList.toggle('cbsub-has', n > 0);
+          const parts = [];
+          if (k.a) parts.push(`<span class="a">+${plural(k.a, 'dia', 'dias')}</span>`);
+          if (k.c) parts.push(`<span class="c">${plural(k.c, 'alterado', 'alterados')}</span>`);
+          if (k.d) parts.push(`<span class="d">−${plural(k.d, 'dia', 'dias')}</span>`);
+          document.getElementById('cbsubTxt').innerHTML = parts.join(' · ');
+          /* botão Voltar do telemóvel: com alterações pendentes pergunta antes de sair */
+          try {
+            if (n && !subPushed) { window.parent.__cbSubPush(); subPushed = true; }
+            else if (!n && subPushed) { subPushed = false; window.parent.__cbSubBack(); }
+          } catch (_) {}
+        }
+        function paintOne(it, on) {
+          const el = it.el;
+          el.classList.remove('pend-add', 'pend-del', 'pend-set');
+          if (MODE === 'dec') {
+            el.classList.remove('disp-D', 'disp-N', 'disp-DN');
+            const v = on && it.value !== 'N/D' ? it.value : it.orig;
+            if (v && DEC_CLS[v]) el.classList.add(DEC_CLS[v]);
+            if (on) el.classList.add(it.value === 'N/D' ? 'pend-del' : 'pend-set');
+          } else if (on) {
+            el.classList.add(it.want === 'add' ? 'pend-add' : 'pend-del');
+          }
+        }
+        /* chamado pela página depois das validações (dia passado, mês atual, aprovado, ...) */
+        window.__cbSubPend = function (day, a2, el) {
+          if (busy) return false;
+          if (MODE === 'dec') {
+            const value = a2, orig = (typeof selectedDays === 'object' && selectedDays[day]) || null;
+            const old = P.get(day);
+            if (old) paintOne(old, false);
+            P.delete(day);
+            if (value !== (orig || 'N/D')) { const it = {day, el, value, orig}; P.set(day, it); paintOne(it, true); }
+          } else {
+            const dateStr = a2, old = P.get(dateStr);
+            if (old) { paintOne(old, false); P.delete(dateStr); }
+            else { const it = {day, dateStr, el, want: selectedDays.includes(dateStr) ? 'del' : 'add'}; P.set(dateStr, it); paintOne(it, true); }
+          }
+          update();
+          return false;
+        };
+        /* DECIR: ao reabrir um dia marcado, o modal mostra a escolha pendente */
+        if (MODE === 'dec' && typeof window.highlightSelectedButton === 'function') {
+          const hl = window.highlightSelectedButton;
+          window.highlightSelectedButton = function (v) {
+            const it = P.get(selectedDayNumber);
+            return hl.call(this, it ? (it.value === 'N/D' ? null : it.value) : v);
+          };
+        }
+        function cancelAll() { P.forEach(it => paintOne(it, false)); P.clear(); update(); }
+        async function submit() {
+          if (busy || !P.size) return;
+          busy = true; window.__cbSubmitting = true;
+          document.body.classList.add('cbsub-busy');
+          bar.querySelectorAll('button').forEach(b => b.disabled = true);
+          const ok = document.getElementById('cbsubOk'); ok.textContent = 'A gravar…';
+          const items = [...P.values()].sort((x, y) => x.day - y.day);
+          let done = 0; const fail = []; let why = '';
+          for (const it of items) {
+            if (!it.el.isConnected) { fail.push(it.day); continue; }
+            paintOne(it, false);
+            lastMsg = '';
+            try {
+              if (MODE === 'dec') {
+                selectedDayElement = it.el; selectedDayNumber = it.day;
+                await confirmDisp(it.value);
+                if ((selectedDays[it.day] || 'N/D') === it.value) done++; else { fail.push(it.day); why = why || lastMsg; }
+              } else {
+                await handleDayClick(it.day, it.dateStr, it.el);
+                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) done++; else { fail.push(it.day); why = why || lastMsg; }
+              }
+            } catch (e) { fail.push(it.day); why = why || lastMsg; }
+          }
+          P.clear();
+          window.__cbSubmitting = false; busy = false;
+          document.body.classList.remove('cbsub-busy');
+          bar.querySelectorAll('button').forEach(b => b.disabled = false);
+          ok.textContent = 'Submeter';
+          update();
+          if (!fail.length) toast(`Disponibilidades gravadas com sucesso (${plural(done, 'alteração', 'alterações')}).`);
+          else toast(`Gravadas ${done} de ${items.length}. Não foi possível gravar ${fail.length === 1 ? 'o dia' : 'os dias'} ${fail.join(', ')}.` + (why ? `\n${why}` : ''));
+        }
+        document.getElementById('cbsubOk').onclick = submit;
+        document.getElementById('cbsubCancel').onclick = cancelAll;
+        /* mudar de mês com alterações pendentes: não deixa perder as marcações */
+        function syncMonth() {
+          const on = currentMonthIndex !== null;
+          const was = document.body.classList.contains('cbsub-month');
+          document.body.classList.toggle('cbsub-month', on);
+          if (on) mbar.querySelector('b').textContent = document.getElementById('calendarHeader').textContent || MONTHS[currentMonthIndex];
+          if (was && !on && window.applyMonthsCentering) window.applyMonthsCentering();
+        }
+        const pageShow = window.showCalendar;
+        window.showCalendar = async function () {
+          if (P.size && !window.__cbSubmitting) { toast('Tem alterações por submeter. Submeta ou anule antes de mudar de mês.'); return; }
+          const pr = pageShow.apply(this, arguments);
+          syncMonth();
+          try { return await pr; } finally { syncMonth(); }
+        };
+        mbar.onclick = () => {
+          if (currentMonthIndex === null) return;
+          const btn = document.querySelector(`button[data-month="${currentMonthIndex}"]`);
+          if (btn) window.showCalendar(currentMonthIndex, btn);
+        };
+        /* Voltar do telemóvel com alterações pendentes */
+        window.__cbSubPop = function () {
+          subPushed = false;
+          if (!P.size) return;
+          document.getElementById('cbsubDlgTxt').textContent = `Tem ${plural(P.size, 'alteração', 'alterações')} por submeter. O que pretende fazer?`;
+          dlg.classList.add('show');
+        };
+        dlg.onclick = e => {
+          const a = e.target.dataset && e.target.dataset.a;
+          if (!a && e.target !== dlg) return;
+          dlg.classList.remove('show');
+          if (a === 'drop') { P.forEach(it => paintOne(it, false)); P.clear(); document.body.classList.remove('cbsub-has'); try { window.parent.history.back(); } catch (_) {} return; }
+          try { window.parent.__cbSubPush(); subPushed = true; } catch (_) {}
+          if (a === 'ok') submit();
+        };
+      })();
     <\/script>
     <\script>
       /* ===== FERIADOS no calendário (mesma regra da escala do Online: fixos + Páscoa + municipal da corporação) =====
@@ -8691,6 +8891,7 @@
         if (selectedDays.includes(dateStr) && info && info.state === 'Aprovado') {
           return showToast(`Turno extra aprovado${info.fn ? ' · Função: ' + info.fn : ''}. Para alterar fale com o Comando.`);
         }
+        if (!window.__cbSubmitting && window.__cbSubPend) return window.__cbSubPend(day, dateStr, dayElement);   /* v23.53: só marca; grava no Submeter */
         dayElement.classList.add('processing');
         try {
           if (selectedDays.includes(dateStr)) {
@@ -8801,6 +9002,205 @@
           if (currentMonthIndex === null) window.applyMonthsCentering();
         });
       });
+    <\/script>
+    <\script>
+      /* ===== SUBMETER (v23.53): tocar nos dias só marca; grava tudo de uma vez no botão Submeter =====
+         Usa a gravação/validação já existente da página (handleDayClick / confirmDisp) no momento de submeter. */
+      (function () {
+        const MODE = document.body.dataset.cbsub || 'list';            /* 'list' (OPAT, SBA, Piquetes, Extras) ou 'dec' (DECIR) */
+        const P = new Map();                                            /* alterações por submeter */
+        let busy = false, lastMsg = '', subPushed = false;
+        const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+        const DEC_CLS = {ED: 'disp-D', EN: 'disp-N', ET: 'disp-DN'};
+        const css = document.createElement('style');
+        css.textContent = `
+          .calendar-day.pend-add {background: rgba(46,125,50,.14) !important; color: #2e7d32 !important; outline: 2px dashed #2e7d32; outline-offset: -2px; font-weight: 800;}
+          .dark-mode .calendar-day.pend-add {color: #81c784 !important; outline-color: #81c784;}
+          .calendar-day.pend-set {outline: 2px dashed #2e7d32; outline-offset: -2px;}
+          .dark-mode .calendar-day.pend-set {outline-color: #81c784;}
+          .calendar-day.pend-del {opacity: .45; text-decoration: line-through; outline: 2px dashed #c62828; outline-offset: -2px;}
+          .cbsub-monthbar {display: none; width: 100%; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); box-shadow: var(--sh-sm);
+                           padding: 9px 12px; font-family: 'Inter', sans-serif; cursor: pointer; flex-shrink: 0;}
+          .cbsub-monthbar .material-icons {font-size: 20px; color: var(--red-icon);}
+          .cbsub-monthbar b {flex: 1; font-size: 14px; font-weight: 700; color: var(--red); text-align: left;}
+          .cbsub-monthbar span.t {font-size: 11.5px; font-weight: 600; color: var(--txt-3);}
+          body.cbsub-month .cbsub-monthbar {display: flex;}
+          body.cbsub-month .months-card, body.cbsub-month .cbsub-hide, body.cbsub-month .calendar-header {display: none !important;}
+          .cbsub-bar {position: fixed; left: 0; right: 0; bottom: var(--footer-h); z-index: 99; background: var(--surface); border-top: 1px solid var(--border);
+                      box-shadow: 0 -4px 14px rgba(0,0,0,.14); padding: 10px 14px; display: flex; align-items: center; gap: 8px;
+                      transform: translateY(130%); transition: transform .25s cubic-bezier(.16,1,.3,1); font-family: 'Inter', sans-serif;}
+          body.cbsub-has .cbsub-bar {transform: none;}
+          body.cbsub-has .main-content {padding-bottom: calc(var(--footer-h) + 84px);}
+          .cbsub-info {flex: 1; min-width: 0; font-size: 12px; color: var(--txt-2); line-height: 1.35;}
+          .cbsub-info b {display: block; font-size: 13px; color: var(--txt-1);}
+          .cbsub-info .a {color: #2e7d32; font-weight: 800;} .cbsub-info .c {color: #b26a00; font-weight: 800;} .cbsub-info .d {color: #c62828; font-weight: 800;}
+          .dark-mode .cbsub-info .a {color: #81c784;}
+          .cbsub-btn {border: 0; border-radius: 10px; padding: 10px 13px; font: 700 13px 'Inter', sans-serif; cursor: pointer; flex-shrink: 0;}
+          .cbsub-btn:disabled {opacity: .55;}
+          .cbsub-cancel {background: var(--surface-2); color: var(--txt-2);}
+          .cbsub-ok {background: linear-gradient(to right, var(--red-dark), var(--red)); color: #fff;}
+          body.cbsub-busy .calendar-grid {pointer-events: none; opacity: .7;}
+          .cbsub-dlg {display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.45); align-items: center; justify-content: center; padding: 20px;}
+          .cbsub-dlg.show {display: flex;}
+          .cbsub-dlg > div {background: var(--surface); border-radius: var(--r-lg); padding: 18px; width: 100%; max-width: 340px; box-shadow: var(--sh-lg); font-family: 'Inter', sans-serif; text-align: center;}
+          .cbsub-dlg p {font-size: 14px; color: var(--txt-1); margin-bottom: 14px; line-height: 1.45;}
+          .cbsub-dlg .row {display: flex; flex-direction: column; gap: 8px;}`;
+        document.head.appendChild(css);
+        /* barra do mês escolhido (substitui a grelha dos meses) */
+        const outer = document.getElementById('calendarOuter');
+        const mbar = document.createElement('div');
+        mbar.className = 'cbsub-monthbar';
+        mbar.innerHTML = '<span class="material-icons">chevron_left</span><b></b><span class="t">Mudar mês</span><span class="material-icons">grid_view</span>';
+        outer.parentNode.insertBefore(mbar, outer);
+        const head = document.querySelector('.main-content > div:first-child');
+        if (head && head !== outer) head.classList.add('cbsub-hide');
+        /* barra Submeter */
+        const bar = document.createElement('div');
+        bar.className = 'cbsub-bar';
+        bar.innerHTML = '<div class="cbsub-info"><b>Alterações por submeter</b><span id="cbsubTxt"></span></div>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" id="cbsubCancel">Anular</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-ok" id="cbsubOk">Submeter</button>';
+        document.body.appendChild(bar);
+        /* aviso ao sair com alterações por submeter */
+        const dlg = document.createElement('div');
+        dlg.className = 'cbsub-dlg';
+        dlg.innerHTML = '<div><p id="cbsubDlgTxt"></p><div class="row">' +
+                        '<button type="button" class="cbsub-btn cbsub-ok" data-a="ok">Submeter</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" data-a="stay">Continuar a editar</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" data-a="drop">Sair sem gravar</button></div></div>';
+        document.body.appendChild(dlg);
+        const toast = m => { try { window.parent.__cbToast(m); } catch (_) {} };
+        const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+        /* guarda a última mensagem da página (motivo de um dia não gravado) */
+        const pageToast = window.showToast;
+        window.showToast = function (m) { if (window.__cbSubmitting) { lastMsg = String(m || ''); return; } return pageToast.apply(this, arguments); };
+        function counts() {
+          let a = 0, c = 0, d = 0;
+          P.forEach(it => { if (MODE === 'dec') { if (it.value === 'N/D') d++; else if (it.orig) c++; else a++; } else if (it.want === 'add') a++; else d++; });
+          return {a, c, d};
+        }
+        function update() {
+          const n = P.size, k = counts();
+          document.body.classList.toggle('cbsub-has', n > 0);
+          const parts = [];
+          if (k.a) parts.push(`<span class="a">+${plural(k.a, 'dia', 'dias')}</span>`);
+          if (k.c) parts.push(`<span class="c">${plural(k.c, 'alterado', 'alterados')}</span>`);
+          if (k.d) parts.push(`<span class="d">−${plural(k.d, 'dia', 'dias')}</span>`);
+          document.getElementById('cbsubTxt').innerHTML = parts.join(' · ');
+          /* botão Voltar do telemóvel: com alterações pendentes pergunta antes de sair */
+          try {
+            if (n && !subPushed) { window.parent.__cbSubPush(); subPushed = true; }
+            else if (!n && subPushed) { subPushed = false; window.parent.__cbSubBack(); }
+          } catch (_) {}
+        }
+        function paintOne(it, on) {
+          const el = it.el;
+          el.classList.remove('pend-add', 'pend-del', 'pend-set');
+          if (MODE === 'dec') {
+            el.classList.remove('disp-D', 'disp-N', 'disp-DN');
+            const v = on && it.value !== 'N/D' ? it.value : it.orig;
+            if (v && DEC_CLS[v]) el.classList.add(DEC_CLS[v]);
+            if (on) el.classList.add(it.value === 'N/D' ? 'pend-del' : 'pend-set');
+          } else if (on) {
+            el.classList.add(it.want === 'add' ? 'pend-add' : 'pend-del');
+          }
+        }
+        /* chamado pela página depois das validações (dia passado, mês atual, aprovado, ...) */
+        window.__cbSubPend = function (day, a2, el) {
+          if (busy) return false;
+          if (MODE === 'dec') {
+            const value = a2, orig = (typeof selectedDays === 'object' && selectedDays[day]) || null;
+            const old = P.get(day);
+            if (old) paintOne(old, false);
+            P.delete(day);
+            if (value !== (orig || 'N/D')) { const it = {day, el, value, orig}; P.set(day, it); paintOne(it, true); }
+          } else {
+            const dateStr = a2, old = P.get(dateStr);
+            if (old) { paintOne(old, false); P.delete(dateStr); }
+            else { const it = {day, dateStr, el, want: selectedDays.includes(dateStr) ? 'del' : 'add'}; P.set(dateStr, it); paintOne(it, true); }
+          }
+          update();
+          return false;
+        };
+        /* DECIR: ao reabrir um dia marcado, o modal mostra a escolha pendente */
+        if (MODE === 'dec' && typeof window.highlightSelectedButton === 'function') {
+          const hl = window.highlightSelectedButton;
+          window.highlightSelectedButton = function (v) {
+            const it = P.get(selectedDayNumber);
+            return hl.call(this, it ? (it.value === 'N/D' ? null : it.value) : v);
+          };
+        }
+        function cancelAll() { P.forEach(it => paintOne(it, false)); P.clear(); update(); }
+        async function submit() {
+          if (busy || !P.size) return;
+          busy = true; window.__cbSubmitting = true;
+          document.body.classList.add('cbsub-busy');
+          bar.querySelectorAll('button').forEach(b => b.disabled = true);
+          const ok = document.getElementById('cbsubOk'); ok.textContent = 'A gravar…';
+          const items = [...P.values()].sort((x, y) => x.day - y.day);
+          let done = 0; const fail = []; let why = '';
+          for (const it of items) {
+            if (!it.el.isConnected) { fail.push(it.day); continue; }
+            paintOne(it, false);
+            lastMsg = '';
+            try {
+              if (MODE === 'dec') {
+                selectedDayElement = it.el; selectedDayNumber = it.day;
+                await confirmDisp(it.value);
+                if ((selectedDays[it.day] || 'N/D') === it.value) done++; else { fail.push(it.day); why = why || lastMsg; }
+              } else {
+                await handleDayClick(it.day, it.dateStr, it.el);
+                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) done++; else { fail.push(it.day); why = why || lastMsg; }
+              }
+            } catch (e) { fail.push(it.day); why = why || lastMsg; }
+          }
+          P.clear();
+          window.__cbSubmitting = false; busy = false;
+          document.body.classList.remove('cbsub-busy');
+          bar.querySelectorAll('button').forEach(b => b.disabled = false);
+          ok.textContent = 'Submeter';
+          update();
+          if (!fail.length) toast(`Disponibilidades gravadas com sucesso (${plural(done, 'alteração', 'alterações')}).`);
+          else toast(`Gravadas ${done} de ${items.length}. Não foi possível gravar ${fail.length === 1 ? 'o dia' : 'os dias'} ${fail.join(', ')}.` + (why ? `\n${why}` : ''));
+        }
+        document.getElementById('cbsubOk').onclick = submit;
+        document.getElementById('cbsubCancel').onclick = cancelAll;
+        /* mudar de mês com alterações pendentes: não deixa perder as marcações */
+        function syncMonth() {
+          const on = currentMonthIndex !== null;
+          const was = document.body.classList.contains('cbsub-month');
+          document.body.classList.toggle('cbsub-month', on);
+          if (on) mbar.querySelector('b').textContent = document.getElementById('calendarHeader').textContent || MONTHS[currentMonthIndex];
+          if (was && !on && window.applyMonthsCentering) window.applyMonthsCentering();
+        }
+        const pageShow = window.showCalendar;
+        window.showCalendar = async function () {
+          if (P.size && !window.__cbSubmitting) { toast('Tem alterações por submeter. Submeta ou anule antes de mudar de mês.'); return; }
+          const pr = pageShow.apply(this, arguments);
+          syncMonth();
+          try { return await pr; } finally { syncMonth(); }
+        };
+        mbar.onclick = () => {
+          if (currentMonthIndex === null) return;
+          const btn = document.querySelector(`button[data-month="${currentMonthIndex}"]`);
+          if (btn) window.showCalendar(currentMonthIndex, btn);
+        };
+        /* Voltar do telemóvel com alterações pendentes */
+        window.__cbSubPop = function () {
+          subPushed = false;
+          if (!P.size) return;
+          document.getElementById('cbsubDlgTxt').textContent = `Tem ${plural(P.size, 'alteração', 'alterações')} por submeter. O que pretende fazer?`;
+          dlg.classList.add('show');
+        };
+        dlg.onclick = e => {
+          const a = e.target.dataset && e.target.dataset.a;
+          if (!a && e.target !== dlg) return;
+          dlg.classList.remove('show');
+          if (a === 'drop') { P.forEach(it => paintOne(it, false)); P.clear(); document.body.classList.remove('cbsub-has'); try { window.parent.history.back(); } catch (_) {} return; }
+          try { window.parent.__cbSubPush(); subPushed = true; } catch (_) {}
+          if (a === 'ok') submit();
+        };
+      })();
     <\/script>
     <\script>
       /* ===== FERIADOS no calendário (mesma regra da escala do Online: fixos + Páscoa + municipal da corporação) =====
@@ -9076,7 +9476,7 @@
       }
     </style>
   </head>
-  <body>
+  <body data-cbsub="dec">
     <header class="header">
       <img id="corpLogo" class="header-logo" alt="" style="display:none;"
            onerror="console.error('❌ Logo: falha ao carregar imagem, URL:', this.src); this.style.display='none';"
@@ -9425,6 +9825,7 @@
         const month = currentMonthIndex + 1;
         const year = new Date().getFullYear();
         const dm = `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}`;
+        if (!window.__cbSubmitting && window.__cbSubPend) { window.__cbSubPend(day, value, el); closeDispModal(); return; }   /* v23.53: só marca; grava no Submeter */
         isSavingDisp = true;
         document.querySelectorAll('.disp-btn').forEach(b => b.disabled = true);
         try {
@@ -9527,6 +9928,205 @@
           if (currentMonthIndex === null) window.applyMonthsCentering();
         });
       });
+    <\/script>
+    <\script>
+      /* ===== SUBMETER (v23.53): tocar nos dias só marca; grava tudo de uma vez no botão Submeter =====
+         Usa a gravação/validação já existente da página (handleDayClick / confirmDisp) no momento de submeter. */
+      (function () {
+        const MODE = document.body.dataset.cbsub || 'list';            /* 'list' (OPAT, SBA, Piquetes, Extras) ou 'dec' (DECIR) */
+        const P = new Map();                                            /* alterações por submeter */
+        let busy = false, lastMsg = '', subPushed = false;
+        const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+        const DEC_CLS = {ED: 'disp-D', EN: 'disp-N', ET: 'disp-DN'};
+        const css = document.createElement('style');
+        css.textContent = `
+          .calendar-day.pend-add {background: rgba(46,125,50,.14) !important; color: #2e7d32 !important; outline: 2px dashed #2e7d32; outline-offset: -2px; font-weight: 800;}
+          .dark-mode .calendar-day.pend-add {color: #81c784 !important; outline-color: #81c784;}
+          .calendar-day.pend-set {outline: 2px dashed #2e7d32; outline-offset: -2px;}
+          .dark-mode .calendar-day.pend-set {outline-color: #81c784;}
+          .calendar-day.pend-del {opacity: .45; text-decoration: line-through; outline: 2px dashed #c62828; outline-offset: -2px;}
+          .cbsub-monthbar {display: none; width: 100%; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); box-shadow: var(--sh-sm);
+                           padding: 9px 12px; font-family: 'Inter', sans-serif; cursor: pointer; flex-shrink: 0;}
+          .cbsub-monthbar .material-icons {font-size: 20px; color: var(--red-icon);}
+          .cbsub-monthbar b {flex: 1; font-size: 14px; font-weight: 700; color: var(--red); text-align: left;}
+          .cbsub-monthbar span.t {font-size: 11.5px; font-weight: 600; color: var(--txt-3);}
+          body.cbsub-month .cbsub-monthbar {display: flex;}
+          body.cbsub-month .months-card, body.cbsub-month .cbsub-hide, body.cbsub-month .calendar-header {display: none !important;}
+          .cbsub-bar {position: fixed; left: 0; right: 0; bottom: var(--footer-h); z-index: 99; background: var(--surface); border-top: 1px solid var(--border);
+                      box-shadow: 0 -4px 14px rgba(0,0,0,.14); padding: 10px 14px; display: flex; align-items: center; gap: 8px;
+                      transform: translateY(130%); transition: transform .25s cubic-bezier(.16,1,.3,1); font-family: 'Inter', sans-serif;}
+          body.cbsub-has .cbsub-bar {transform: none;}
+          body.cbsub-has .main-content {padding-bottom: calc(var(--footer-h) + 84px);}
+          .cbsub-info {flex: 1; min-width: 0; font-size: 12px; color: var(--txt-2); line-height: 1.35;}
+          .cbsub-info b {display: block; font-size: 13px; color: var(--txt-1);}
+          .cbsub-info .a {color: #2e7d32; font-weight: 800;} .cbsub-info .c {color: #b26a00; font-weight: 800;} .cbsub-info .d {color: #c62828; font-weight: 800;}
+          .dark-mode .cbsub-info .a {color: #81c784;}
+          .cbsub-btn {border: 0; border-radius: 10px; padding: 10px 13px; font: 700 13px 'Inter', sans-serif; cursor: pointer; flex-shrink: 0;}
+          .cbsub-btn:disabled {opacity: .55;}
+          .cbsub-cancel {background: var(--surface-2); color: var(--txt-2);}
+          .cbsub-ok {background: linear-gradient(to right, var(--red-dark), var(--red)); color: #fff;}
+          body.cbsub-busy .calendar-grid {pointer-events: none; opacity: .7;}
+          .cbsub-dlg {display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.45); align-items: center; justify-content: center; padding: 20px;}
+          .cbsub-dlg.show {display: flex;}
+          .cbsub-dlg > div {background: var(--surface); border-radius: var(--r-lg); padding: 18px; width: 100%; max-width: 340px; box-shadow: var(--sh-lg); font-family: 'Inter', sans-serif; text-align: center;}
+          .cbsub-dlg p {font-size: 14px; color: var(--txt-1); margin-bottom: 14px; line-height: 1.45;}
+          .cbsub-dlg .row {display: flex; flex-direction: column; gap: 8px;}`;
+        document.head.appendChild(css);
+        /* barra do mês escolhido (substitui a grelha dos meses) */
+        const outer = document.getElementById('calendarOuter');
+        const mbar = document.createElement('div');
+        mbar.className = 'cbsub-monthbar';
+        mbar.innerHTML = '<span class="material-icons">chevron_left</span><b></b><span class="t">Mudar mês</span><span class="material-icons">grid_view</span>';
+        outer.parentNode.insertBefore(mbar, outer);
+        const head = document.querySelector('.main-content > div:first-child');
+        if (head && head !== outer) head.classList.add('cbsub-hide');
+        /* barra Submeter */
+        const bar = document.createElement('div');
+        bar.className = 'cbsub-bar';
+        bar.innerHTML = '<div class="cbsub-info"><b>Alterações por submeter</b><span id="cbsubTxt"></span></div>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" id="cbsubCancel">Anular</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-ok" id="cbsubOk">Submeter</button>';
+        document.body.appendChild(bar);
+        /* aviso ao sair com alterações por submeter */
+        const dlg = document.createElement('div');
+        dlg.className = 'cbsub-dlg';
+        dlg.innerHTML = '<div><p id="cbsubDlgTxt"></p><div class="row">' +
+                        '<button type="button" class="cbsub-btn cbsub-ok" data-a="ok">Submeter</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" data-a="stay">Continuar a editar</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" data-a="drop">Sair sem gravar</button></div></div>';
+        document.body.appendChild(dlg);
+        const toast = m => { try { window.parent.__cbToast(m); } catch (_) {} };
+        const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+        /* guarda a última mensagem da página (motivo de um dia não gravado) */
+        const pageToast = window.showToast;
+        window.showToast = function (m) { if (window.__cbSubmitting) { lastMsg = String(m || ''); return; } return pageToast.apply(this, arguments); };
+        function counts() {
+          let a = 0, c = 0, d = 0;
+          P.forEach(it => { if (MODE === 'dec') { if (it.value === 'N/D') d++; else if (it.orig) c++; else a++; } else if (it.want === 'add') a++; else d++; });
+          return {a, c, d};
+        }
+        function update() {
+          const n = P.size, k = counts();
+          document.body.classList.toggle('cbsub-has', n > 0);
+          const parts = [];
+          if (k.a) parts.push(`<span class="a">+${plural(k.a, 'dia', 'dias')}</span>`);
+          if (k.c) parts.push(`<span class="c">${plural(k.c, 'alterado', 'alterados')}</span>`);
+          if (k.d) parts.push(`<span class="d">−${plural(k.d, 'dia', 'dias')}</span>`);
+          document.getElementById('cbsubTxt').innerHTML = parts.join(' · ');
+          /* botão Voltar do telemóvel: com alterações pendentes pergunta antes de sair */
+          try {
+            if (n && !subPushed) { window.parent.__cbSubPush(); subPushed = true; }
+            else if (!n && subPushed) { subPushed = false; window.parent.__cbSubBack(); }
+          } catch (_) {}
+        }
+        function paintOne(it, on) {
+          const el = it.el;
+          el.classList.remove('pend-add', 'pend-del', 'pend-set');
+          if (MODE === 'dec') {
+            el.classList.remove('disp-D', 'disp-N', 'disp-DN');
+            const v = on && it.value !== 'N/D' ? it.value : it.orig;
+            if (v && DEC_CLS[v]) el.classList.add(DEC_CLS[v]);
+            if (on) el.classList.add(it.value === 'N/D' ? 'pend-del' : 'pend-set');
+          } else if (on) {
+            el.classList.add(it.want === 'add' ? 'pend-add' : 'pend-del');
+          }
+        }
+        /* chamado pela página depois das validações (dia passado, mês atual, aprovado, ...) */
+        window.__cbSubPend = function (day, a2, el) {
+          if (busy) return false;
+          if (MODE === 'dec') {
+            const value = a2, orig = (typeof selectedDays === 'object' && selectedDays[day]) || null;
+            const old = P.get(day);
+            if (old) paintOne(old, false);
+            P.delete(day);
+            if (value !== (orig || 'N/D')) { const it = {day, el, value, orig}; P.set(day, it); paintOne(it, true); }
+          } else {
+            const dateStr = a2, old = P.get(dateStr);
+            if (old) { paintOne(old, false); P.delete(dateStr); }
+            else { const it = {day, dateStr, el, want: selectedDays.includes(dateStr) ? 'del' : 'add'}; P.set(dateStr, it); paintOne(it, true); }
+          }
+          update();
+          return false;
+        };
+        /* DECIR: ao reabrir um dia marcado, o modal mostra a escolha pendente */
+        if (MODE === 'dec' && typeof window.highlightSelectedButton === 'function') {
+          const hl = window.highlightSelectedButton;
+          window.highlightSelectedButton = function (v) {
+            const it = P.get(selectedDayNumber);
+            return hl.call(this, it ? (it.value === 'N/D' ? null : it.value) : v);
+          };
+        }
+        function cancelAll() { P.forEach(it => paintOne(it, false)); P.clear(); update(); }
+        async function submit() {
+          if (busy || !P.size) return;
+          busy = true; window.__cbSubmitting = true;
+          document.body.classList.add('cbsub-busy');
+          bar.querySelectorAll('button').forEach(b => b.disabled = true);
+          const ok = document.getElementById('cbsubOk'); ok.textContent = 'A gravar…';
+          const items = [...P.values()].sort((x, y) => x.day - y.day);
+          let done = 0; const fail = []; let why = '';
+          for (const it of items) {
+            if (!it.el.isConnected) { fail.push(it.day); continue; }
+            paintOne(it, false);
+            lastMsg = '';
+            try {
+              if (MODE === 'dec') {
+                selectedDayElement = it.el; selectedDayNumber = it.day;
+                await confirmDisp(it.value);
+                if ((selectedDays[it.day] || 'N/D') === it.value) done++; else { fail.push(it.day); why = why || lastMsg; }
+              } else {
+                await handleDayClick(it.day, it.dateStr, it.el);
+                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) done++; else { fail.push(it.day); why = why || lastMsg; }
+              }
+            } catch (e) { fail.push(it.day); why = why || lastMsg; }
+          }
+          P.clear();
+          window.__cbSubmitting = false; busy = false;
+          document.body.classList.remove('cbsub-busy');
+          bar.querySelectorAll('button').forEach(b => b.disabled = false);
+          ok.textContent = 'Submeter';
+          update();
+          if (!fail.length) toast(`Disponibilidades gravadas com sucesso (${plural(done, 'alteração', 'alterações')}).`);
+          else toast(`Gravadas ${done} de ${items.length}. Não foi possível gravar ${fail.length === 1 ? 'o dia' : 'os dias'} ${fail.join(', ')}.` + (why ? `\n${why}` : ''));
+        }
+        document.getElementById('cbsubOk').onclick = submit;
+        document.getElementById('cbsubCancel').onclick = cancelAll;
+        /* mudar de mês com alterações pendentes: não deixa perder as marcações */
+        function syncMonth() {
+          const on = currentMonthIndex !== null;
+          const was = document.body.classList.contains('cbsub-month');
+          document.body.classList.toggle('cbsub-month', on);
+          if (on) mbar.querySelector('b').textContent = document.getElementById('calendarHeader').textContent || MONTHS[currentMonthIndex];
+          if (was && !on && window.applyMonthsCentering) window.applyMonthsCentering();
+        }
+        const pageShow = window.showCalendar;
+        window.showCalendar = async function () {
+          if (P.size && !window.__cbSubmitting) { toast('Tem alterações por submeter. Submeta ou anule antes de mudar de mês.'); return; }
+          const pr = pageShow.apply(this, arguments);
+          syncMonth();
+          try { return await pr; } finally { syncMonth(); }
+        };
+        mbar.onclick = () => {
+          if (currentMonthIndex === null) return;
+          const btn = document.querySelector(`button[data-month="${currentMonthIndex}"]`);
+          if (btn) window.showCalendar(currentMonthIndex, btn);
+        };
+        /* Voltar do telemóvel com alterações pendentes */
+        window.__cbSubPop = function () {
+          subPushed = false;
+          if (!P.size) return;
+          document.getElementById('cbsubDlgTxt').textContent = `Tem ${plural(P.size, 'alteração', 'alterações')} por submeter. O que pretende fazer?`;
+          dlg.classList.add('show');
+        };
+        dlg.onclick = e => {
+          const a = e.target.dataset && e.target.dataset.a;
+          if (!a && e.target !== dlg) return;
+          dlg.classList.remove('show');
+          if (a === 'drop') { P.forEach(it => paintOne(it, false)); P.clear(); document.body.classList.remove('cbsub-has'); try { window.parent.history.back(); } catch (_) {} return; }
+          try { window.parent.__cbSubPush(); subPushed = true; } catch (_) {}
+          if (a === 'ok') submit();
+        };
+      })();
     <\/script>
     <\script>
       /* ===== FERIADOS no calendário (mesma regra da escala do Online: fixos + Páscoa + municipal da corporação) =====
@@ -10029,6 +10629,7 @@
         const ids = getIds();
         if (!ids) return showToast("Sessão inválida. Volte a iniciar sessão.");
         const month = currentMonthIndex + 1;
+        if (!window.__cbSubmitting && window.__cbSubPend) return window.__cbSubPend(day, dateStr, dayElement);   /* v23.53: só marca; grava no Submeter */
         dayElement.classList.add('processing');
         try {
           if (selectedDays.includes(dateStr)) {
@@ -10136,6 +10737,205 @@
           if (currentMonthIndex === null) window.applyMonthsCentering();
         });
       });
+    <\/script>
+    <\script>
+      /* ===== SUBMETER (v23.53): tocar nos dias só marca; grava tudo de uma vez no botão Submeter =====
+         Usa a gravação/validação já existente da página (handleDayClick / confirmDisp) no momento de submeter. */
+      (function () {
+        const MODE = document.body.dataset.cbsub || 'list';            /* 'list' (OPAT, SBA, Piquetes, Extras) ou 'dec' (DECIR) */
+        const P = new Map();                                            /* alterações por submeter */
+        let busy = false, lastMsg = '', subPushed = false;
+        const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+        const DEC_CLS = {ED: 'disp-D', EN: 'disp-N', ET: 'disp-DN'};
+        const css = document.createElement('style');
+        css.textContent = `
+          .calendar-day.pend-add {background: rgba(46,125,50,.14) !important; color: #2e7d32 !important; outline: 2px dashed #2e7d32; outline-offset: -2px; font-weight: 800;}
+          .dark-mode .calendar-day.pend-add {color: #81c784 !important; outline-color: #81c784;}
+          .calendar-day.pend-set {outline: 2px dashed #2e7d32; outline-offset: -2px;}
+          .dark-mode .calendar-day.pend-set {outline-color: #81c784;}
+          .calendar-day.pend-del {opacity: .45; text-decoration: line-through; outline: 2px dashed #c62828; outline-offset: -2px;}
+          .cbsub-monthbar {display: none; width: 100%; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); box-shadow: var(--sh-sm);
+                           padding: 9px 12px; font-family: 'Inter', sans-serif; cursor: pointer; flex-shrink: 0;}
+          .cbsub-monthbar .material-icons {font-size: 20px; color: var(--red-icon);}
+          .cbsub-monthbar b {flex: 1; font-size: 14px; font-weight: 700; color: var(--red); text-align: left;}
+          .cbsub-monthbar span.t {font-size: 11.5px; font-weight: 600; color: var(--txt-3);}
+          body.cbsub-month .cbsub-monthbar {display: flex;}
+          body.cbsub-month .months-card, body.cbsub-month .cbsub-hide, body.cbsub-month .calendar-header {display: none !important;}
+          .cbsub-bar {position: fixed; left: 0; right: 0; bottom: var(--footer-h); z-index: 99; background: var(--surface); border-top: 1px solid var(--border);
+                      box-shadow: 0 -4px 14px rgba(0,0,0,.14); padding: 10px 14px; display: flex; align-items: center; gap: 8px;
+                      transform: translateY(130%); transition: transform .25s cubic-bezier(.16,1,.3,1); font-family: 'Inter', sans-serif;}
+          body.cbsub-has .cbsub-bar {transform: none;}
+          body.cbsub-has .main-content {padding-bottom: calc(var(--footer-h) + 84px);}
+          .cbsub-info {flex: 1; min-width: 0; font-size: 12px; color: var(--txt-2); line-height: 1.35;}
+          .cbsub-info b {display: block; font-size: 13px; color: var(--txt-1);}
+          .cbsub-info .a {color: #2e7d32; font-weight: 800;} .cbsub-info .c {color: #b26a00; font-weight: 800;} .cbsub-info .d {color: #c62828; font-weight: 800;}
+          .dark-mode .cbsub-info .a {color: #81c784;}
+          .cbsub-btn {border: 0; border-radius: 10px; padding: 10px 13px; font: 700 13px 'Inter', sans-serif; cursor: pointer; flex-shrink: 0;}
+          .cbsub-btn:disabled {opacity: .55;}
+          .cbsub-cancel {background: var(--surface-2); color: var(--txt-2);}
+          .cbsub-ok {background: linear-gradient(to right, var(--red-dark), var(--red)); color: #fff;}
+          body.cbsub-busy .calendar-grid {pointer-events: none; opacity: .7;}
+          .cbsub-dlg {display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.45); align-items: center; justify-content: center; padding: 20px;}
+          .cbsub-dlg.show {display: flex;}
+          .cbsub-dlg > div {background: var(--surface); border-radius: var(--r-lg); padding: 18px; width: 100%; max-width: 340px; box-shadow: var(--sh-lg); font-family: 'Inter', sans-serif; text-align: center;}
+          .cbsub-dlg p {font-size: 14px; color: var(--txt-1); margin-bottom: 14px; line-height: 1.45;}
+          .cbsub-dlg .row {display: flex; flex-direction: column; gap: 8px;}`;
+        document.head.appendChild(css);
+        /* barra do mês escolhido (substitui a grelha dos meses) */
+        const outer = document.getElementById('calendarOuter');
+        const mbar = document.createElement('div');
+        mbar.className = 'cbsub-monthbar';
+        mbar.innerHTML = '<span class="material-icons">chevron_left</span><b></b><span class="t">Mudar mês</span><span class="material-icons">grid_view</span>';
+        outer.parentNode.insertBefore(mbar, outer);
+        const head = document.querySelector('.main-content > div:first-child');
+        if (head && head !== outer) head.classList.add('cbsub-hide');
+        /* barra Submeter */
+        const bar = document.createElement('div');
+        bar.className = 'cbsub-bar';
+        bar.innerHTML = '<div class="cbsub-info"><b>Alterações por submeter</b><span id="cbsubTxt"></span></div>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" id="cbsubCancel">Anular</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-ok" id="cbsubOk">Submeter</button>';
+        document.body.appendChild(bar);
+        /* aviso ao sair com alterações por submeter */
+        const dlg = document.createElement('div');
+        dlg.className = 'cbsub-dlg';
+        dlg.innerHTML = '<div><p id="cbsubDlgTxt"></p><div class="row">' +
+                        '<button type="button" class="cbsub-btn cbsub-ok" data-a="ok">Submeter</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" data-a="stay">Continuar a editar</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" data-a="drop">Sair sem gravar</button></div></div>';
+        document.body.appendChild(dlg);
+        const toast = m => { try { window.parent.__cbToast(m); } catch (_) {} };
+        const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+        /* guarda a última mensagem da página (motivo de um dia não gravado) */
+        const pageToast = window.showToast;
+        window.showToast = function (m) { if (window.__cbSubmitting) { lastMsg = String(m || ''); return; } return pageToast.apply(this, arguments); };
+        function counts() {
+          let a = 0, c = 0, d = 0;
+          P.forEach(it => { if (MODE === 'dec') { if (it.value === 'N/D') d++; else if (it.orig) c++; else a++; } else if (it.want === 'add') a++; else d++; });
+          return {a, c, d};
+        }
+        function update() {
+          const n = P.size, k = counts();
+          document.body.classList.toggle('cbsub-has', n > 0);
+          const parts = [];
+          if (k.a) parts.push(`<span class="a">+${plural(k.a, 'dia', 'dias')}</span>`);
+          if (k.c) parts.push(`<span class="c">${plural(k.c, 'alterado', 'alterados')}</span>`);
+          if (k.d) parts.push(`<span class="d">−${plural(k.d, 'dia', 'dias')}</span>`);
+          document.getElementById('cbsubTxt').innerHTML = parts.join(' · ');
+          /* botão Voltar do telemóvel: com alterações pendentes pergunta antes de sair */
+          try {
+            if (n && !subPushed) { window.parent.__cbSubPush(); subPushed = true; }
+            else if (!n && subPushed) { subPushed = false; window.parent.__cbSubBack(); }
+          } catch (_) {}
+        }
+        function paintOne(it, on) {
+          const el = it.el;
+          el.classList.remove('pend-add', 'pend-del', 'pend-set');
+          if (MODE === 'dec') {
+            el.classList.remove('disp-D', 'disp-N', 'disp-DN');
+            const v = on && it.value !== 'N/D' ? it.value : it.orig;
+            if (v && DEC_CLS[v]) el.classList.add(DEC_CLS[v]);
+            if (on) el.classList.add(it.value === 'N/D' ? 'pend-del' : 'pend-set');
+          } else if (on) {
+            el.classList.add(it.want === 'add' ? 'pend-add' : 'pend-del');
+          }
+        }
+        /* chamado pela página depois das validações (dia passado, mês atual, aprovado, ...) */
+        window.__cbSubPend = function (day, a2, el) {
+          if (busy) return false;
+          if (MODE === 'dec') {
+            const value = a2, orig = (typeof selectedDays === 'object' && selectedDays[day]) || null;
+            const old = P.get(day);
+            if (old) paintOne(old, false);
+            P.delete(day);
+            if (value !== (orig || 'N/D')) { const it = {day, el, value, orig}; P.set(day, it); paintOne(it, true); }
+          } else {
+            const dateStr = a2, old = P.get(dateStr);
+            if (old) { paintOne(old, false); P.delete(dateStr); }
+            else { const it = {day, dateStr, el, want: selectedDays.includes(dateStr) ? 'del' : 'add'}; P.set(dateStr, it); paintOne(it, true); }
+          }
+          update();
+          return false;
+        };
+        /* DECIR: ao reabrir um dia marcado, o modal mostra a escolha pendente */
+        if (MODE === 'dec' && typeof window.highlightSelectedButton === 'function') {
+          const hl = window.highlightSelectedButton;
+          window.highlightSelectedButton = function (v) {
+            const it = P.get(selectedDayNumber);
+            return hl.call(this, it ? (it.value === 'N/D' ? null : it.value) : v);
+          };
+        }
+        function cancelAll() { P.forEach(it => paintOne(it, false)); P.clear(); update(); }
+        async function submit() {
+          if (busy || !P.size) return;
+          busy = true; window.__cbSubmitting = true;
+          document.body.classList.add('cbsub-busy');
+          bar.querySelectorAll('button').forEach(b => b.disabled = true);
+          const ok = document.getElementById('cbsubOk'); ok.textContent = 'A gravar…';
+          const items = [...P.values()].sort((x, y) => x.day - y.day);
+          let done = 0; const fail = []; let why = '';
+          for (const it of items) {
+            if (!it.el.isConnected) { fail.push(it.day); continue; }
+            paintOne(it, false);
+            lastMsg = '';
+            try {
+              if (MODE === 'dec') {
+                selectedDayElement = it.el; selectedDayNumber = it.day;
+                await confirmDisp(it.value);
+                if ((selectedDays[it.day] || 'N/D') === it.value) done++; else { fail.push(it.day); why = why || lastMsg; }
+              } else {
+                await handleDayClick(it.day, it.dateStr, it.el);
+                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) done++; else { fail.push(it.day); why = why || lastMsg; }
+              }
+            } catch (e) { fail.push(it.day); why = why || lastMsg; }
+          }
+          P.clear();
+          window.__cbSubmitting = false; busy = false;
+          document.body.classList.remove('cbsub-busy');
+          bar.querySelectorAll('button').forEach(b => b.disabled = false);
+          ok.textContent = 'Submeter';
+          update();
+          if (!fail.length) toast(`Disponibilidades gravadas com sucesso (${plural(done, 'alteração', 'alterações')}).`);
+          else toast(`Gravadas ${done} de ${items.length}. Não foi possível gravar ${fail.length === 1 ? 'o dia' : 'os dias'} ${fail.join(', ')}.` + (why ? `\n${why}` : ''));
+        }
+        document.getElementById('cbsubOk').onclick = submit;
+        document.getElementById('cbsubCancel').onclick = cancelAll;
+        /* mudar de mês com alterações pendentes: não deixa perder as marcações */
+        function syncMonth() {
+          const on = currentMonthIndex !== null;
+          const was = document.body.classList.contains('cbsub-month');
+          document.body.classList.toggle('cbsub-month', on);
+          if (on) mbar.querySelector('b').textContent = document.getElementById('calendarHeader').textContent || MONTHS[currentMonthIndex];
+          if (was && !on && window.applyMonthsCentering) window.applyMonthsCentering();
+        }
+        const pageShow = window.showCalendar;
+        window.showCalendar = async function () {
+          if (P.size && !window.__cbSubmitting) { toast('Tem alterações por submeter. Submeta ou anule antes de mudar de mês.'); return; }
+          const pr = pageShow.apply(this, arguments);
+          syncMonth();
+          try { return await pr; } finally { syncMonth(); }
+        };
+        mbar.onclick = () => {
+          if (currentMonthIndex === null) return;
+          const btn = document.querySelector(`button[data-month="${currentMonthIndex}"]`);
+          if (btn) window.showCalendar(currentMonthIndex, btn);
+        };
+        /* Voltar do telemóvel com alterações pendentes */
+        window.__cbSubPop = function () {
+          subPushed = false;
+          if (!P.size) return;
+          document.getElementById('cbsubDlgTxt').textContent = `Tem ${plural(P.size, 'alteração', 'alterações')} por submeter. O que pretende fazer?`;
+          dlg.classList.add('show');
+        };
+        dlg.onclick = e => {
+          const a = e.target.dataset && e.target.dataset.a;
+          if (!a && e.target !== dlg) return;
+          dlg.classList.remove('show');
+          if (a === 'drop') { P.forEach(it => paintOne(it, false)); P.clear(); document.body.classList.remove('cbsub-has'); try { window.parent.history.back(); } catch (_) {} return; }
+          try { window.parent.__cbSubPush(); subPushed = true; } catch (_) {}
+          if (a === 'ok') submit();
+        };
+      })();
     <\/script>
     <\script>
       /* ===== FERIADOS no calendário (mesma regra da escala do Online: fixos + Páscoa + municipal da corporação) =====
@@ -10662,6 +11462,7 @@
         const ids = getIds();
         if (!ids) return showToast("Sessão inválida. Volte a iniciar sessão.");
         const month = currentMonthIndex + 1;
+        if (!window.__cbSubmitting && window.__cbSubPend) return window.__cbSubPend(day, dateStr, dayElement);   /* v23.53: só marca; grava no Submeter */
         dayElement.classList.add('processing');
         try {
           if (selectedDays.includes(dateStr)) {
@@ -10769,6 +11570,205 @@
           if (currentMonthIndex === null) window.applyMonthsCentering();
         });
       });
+    <\/script>
+    <\script>
+      /* ===== SUBMETER (v23.53): tocar nos dias só marca; grava tudo de uma vez no botão Submeter =====
+         Usa a gravação/validação já existente da página (handleDayClick / confirmDisp) no momento de submeter. */
+      (function () {
+        const MODE = document.body.dataset.cbsub || 'list';            /* 'list' (OPAT, SBA, Piquetes, Extras) ou 'dec' (DECIR) */
+        const P = new Map();                                            /* alterações por submeter */
+        let busy = false, lastMsg = '', subPushed = false;
+        const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+        const DEC_CLS = {ED: 'disp-D', EN: 'disp-N', ET: 'disp-DN'};
+        const css = document.createElement('style');
+        css.textContent = `
+          .calendar-day.pend-add {background: rgba(46,125,50,.14) !important; color: #2e7d32 !important; outline: 2px dashed #2e7d32; outline-offset: -2px; font-weight: 800;}
+          .dark-mode .calendar-day.pend-add {color: #81c784 !important; outline-color: #81c784;}
+          .calendar-day.pend-set {outline: 2px dashed #2e7d32; outline-offset: -2px;}
+          .dark-mode .calendar-day.pend-set {outline-color: #81c784;}
+          .calendar-day.pend-del {opacity: .45; text-decoration: line-through; outline: 2px dashed #c62828; outline-offset: -2px;}
+          .cbsub-monthbar {display: none; width: 100%; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); box-shadow: var(--sh-sm);
+                           padding: 9px 12px; font-family: 'Inter', sans-serif; cursor: pointer; flex-shrink: 0;}
+          .cbsub-monthbar .material-icons {font-size: 20px; color: var(--red-icon);}
+          .cbsub-monthbar b {flex: 1; font-size: 14px; font-weight: 700; color: var(--red); text-align: left;}
+          .cbsub-monthbar span.t {font-size: 11.5px; font-weight: 600; color: var(--txt-3);}
+          body.cbsub-month .cbsub-monthbar {display: flex;}
+          body.cbsub-month .months-card, body.cbsub-month .cbsub-hide, body.cbsub-month .calendar-header {display: none !important;}
+          .cbsub-bar {position: fixed; left: 0; right: 0; bottom: var(--footer-h); z-index: 99; background: var(--surface); border-top: 1px solid var(--border);
+                      box-shadow: 0 -4px 14px rgba(0,0,0,.14); padding: 10px 14px; display: flex; align-items: center; gap: 8px;
+                      transform: translateY(130%); transition: transform .25s cubic-bezier(.16,1,.3,1); font-family: 'Inter', sans-serif;}
+          body.cbsub-has .cbsub-bar {transform: none;}
+          body.cbsub-has .main-content {padding-bottom: calc(var(--footer-h) + 84px);}
+          .cbsub-info {flex: 1; min-width: 0; font-size: 12px; color: var(--txt-2); line-height: 1.35;}
+          .cbsub-info b {display: block; font-size: 13px; color: var(--txt-1);}
+          .cbsub-info .a {color: #2e7d32; font-weight: 800;} .cbsub-info .c {color: #b26a00; font-weight: 800;} .cbsub-info .d {color: #c62828; font-weight: 800;}
+          .dark-mode .cbsub-info .a {color: #81c784;}
+          .cbsub-btn {border: 0; border-radius: 10px; padding: 10px 13px; font: 700 13px 'Inter', sans-serif; cursor: pointer; flex-shrink: 0;}
+          .cbsub-btn:disabled {opacity: .55;}
+          .cbsub-cancel {background: var(--surface-2); color: var(--txt-2);}
+          .cbsub-ok {background: linear-gradient(to right, var(--red-dark), var(--red)); color: #fff;}
+          body.cbsub-busy .calendar-grid {pointer-events: none; opacity: .7;}
+          .cbsub-dlg {display: none; position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.45); align-items: center; justify-content: center; padding: 20px;}
+          .cbsub-dlg.show {display: flex;}
+          .cbsub-dlg > div {background: var(--surface); border-radius: var(--r-lg); padding: 18px; width: 100%; max-width: 340px; box-shadow: var(--sh-lg); font-family: 'Inter', sans-serif; text-align: center;}
+          .cbsub-dlg p {font-size: 14px; color: var(--txt-1); margin-bottom: 14px; line-height: 1.45;}
+          .cbsub-dlg .row {display: flex; flex-direction: column; gap: 8px;}`;
+        document.head.appendChild(css);
+        /* barra do mês escolhido (substitui a grelha dos meses) */
+        const outer = document.getElementById('calendarOuter');
+        const mbar = document.createElement('div');
+        mbar.className = 'cbsub-monthbar';
+        mbar.innerHTML = '<span class="material-icons">chevron_left</span><b></b><span class="t">Mudar mês</span><span class="material-icons">grid_view</span>';
+        outer.parentNode.insertBefore(mbar, outer);
+        const head = document.querySelector('.main-content > div:first-child');
+        if (head && head !== outer) head.classList.add('cbsub-hide');
+        /* barra Submeter */
+        const bar = document.createElement('div');
+        bar.className = 'cbsub-bar';
+        bar.innerHTML = '<div class="cbsub-info"><b>Alterações por submeter</b><span id="cbsubTxt"></span></div>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" id="cbsubCancel">Anular</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-ok" id="cbsubOk">Submeter</button>';
+        document.body.appendChild(bar);
+        /* aviso ao sair com alterações por submeter */
+        const dlg = document.createElement('div');
+        dlg.className = 'cbsub-dlg';
+        dlg.innerHTML = '<div><p id="cbsubDlgTxt"></p><div class="row">' +
+                        '<button type="button" class="cbsub-btn cbsub-ok" data-a="ok">Submeter</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" data-a="stay">Continuar a editar</button>' +
+                        '<button type="button" class="cbsub-btn cbsub-cancel" data-a="drop">Sair sem gravar</button></div></div>';
+        document.body.appendChild(dlg);
+        const toast = m => { try { window.parent.__cbToast(m); } catch (_) {} };
+        const plural = (n, s, p) => `${n} ${n === 1 ? s : p}`;
+        /* guarda a última mensagem da página (motivo de um dia não gravado) */
+        const pageToast = window.showToast;
+        window.showToast = function (m) { if (window.__cbSubmitting) { lastMsg = String(m || ''); return; } return pageToast.apply(this, arguments); };
+        function counts() {
+          let a = 0, c = 0, d = 0;
+          P.forEach(it => { if (MODE === 'dec') { if (it.value === 'N/D') d++; else if (it.orig) c++; else a++; } else if (it.want === 'add') a++; else d++; });
+          return {a, c, d};
+        }
+        function update() {
+          const n = P.size, k = counts();
+          document.body.classList.toggle('cbsub-has', n > 0);
+          const parts = [];
+          if (k.a) parts.push(`<span class="a">+${plural(k.a, 'dia', 'dias')}</span>`);
+          if (k.c) parts.push(`<span class="c">${plural(k.c, 'alterado', 'alterados')}</span>`);
+          if (k.d) parts.push(`<span class="d">−${plural(k.d, 'dia', 'dias')}</span>`);
+          document.getElementById('cbsubTxt').innerHTML = parts.join(' · ');
+          /* botão Voltar do telemóvel: com alterações pendentes pergunta antes de sair */
+          try {
+            if (n && !subPushed) { window.parent.__cbSubPush(); subPushed = true; }
+            else if (!n && subPushed) { subPushed = false; window.parent.__cbSubBack(); }
+          } catch (_) {}
+        }
+        function paintOne(it, on) {
+          const el = it.el;
+          el.classList.remove('pend-add', 'pend-del', 'pend-set');
+          if (MODE === 'dec') {
+            el.classList.remove('disp-D', 'disp-N', 'disp-DN');
+            const v = on && it.value !== 'N/D' ? it.value : it.orig;
+            if (v && DEC_CLS[v]) el.classList.add(DEC_CLS[v]);
+            if (on) el.classList.add(it.value === 'N/D' ? 'pend-del' : 'pend-set');
+          } else if (on) {
+            el.classList.add(it.want === 'add' ? 'pend-add' : 'pend-del');
+          }
+        }
+        /* chamado pela página depois das validações (dia passado, mês atual, aprovado, ...) */
+        window.__cbSubPend = function (day, a2, el) {
+          if (busy) return false;
+          if (MODE === 'dec') {
+            const value = a2, orig = (typeof selectedDays === 'object' && selectedDays[day]) || null;
+            const old = P.get(day);
+            if (old) paintOne(old, false);
+            P.delete(day);
+            if (value !== (orig || 'N/D')) { const it = {day, el, value, orig}; P.set(day, it); paintOne(it, true); }
+          } else {
+            const dateStr = a2, old = P.get(dateStr);
+            if (old) { paintOne(old, false); P.delete(dateStr); }
+            else { const it = {day, dateStr, el, want: selectedDays.includes(dateStr) ? 'del' : 'add'}; P.set(dateStr, it); paintOne(it, true); }
+          }
+          update();
+          return false;
+        };
+        /* DECIR: ao reabrir um dia marcado, o modal mostra a escolha pendente */
+        if (MODE === 'dec' && typeof window.highlightSelectedButton === 'function') {
+          const hl = window.highlightSelectedButton;
+          window.highlightSelectedButton = function (v) {
+            const it = P.get(selectedDayNumber);
+            return hl.call(this, it ? (it.value === 'N/D' ? null : it.value) : v);
+          };
+        }
+        function cancelAll() { P.forEach(it => paintOne(it, false)); P.clear(); update(); }
+        async function submit() {
+          if (busy || !P.size) return;
+          busy = true; window.__cbSubmitting = true;
+          document.body.classList.add('cbsub-busy');
+          bar.querySelectorAll('button').forEach(b => b.disabled = true);
+          const ok = document.getElementById('cbsubOk'); ok.textContent = 'A gravar…';
+          const items = [...P.values()].sort((x, y) => x.day - y.day);
+          let done = 0; const fail = []; let why = '';
+          for (const it of items) {
+            if (!it.el.isConnected) { fail.push(it.day); continue; }
+            paintOne(it, false);
+            lastMsg = '';
+            try {
+              if (MODE === 'dec') {
+                selectedDayElement = it.el; selectedDayNumber = it.day;
+                await confirmDisp(it.value);
+                if ((selectedDays[it.day] || 'N/D') === it.value) done++; else { fail.push(it.day); why = why || lastMsg; }
+              } else {
+                await handleDayClick(it.day, it.dateStr, it.el);
+                if (selectedDays.includes(it.dateStr) === (it.want === 'add')) done++; else { fail.push(it.day); why = why || lastMsg; }
+              }
+            } catch (e) { fail.push(it.day); why = why || lastMsg; }
+          }
+          P.clear();
+          window.__cbSubmitting = false; busy = false;
+          document.body.classList.remove('cbsub-busy');
+          bar.querySelectorAll('button').forEach(b => b.disabled = false);
+          ok.textContent = 'Submeter';
+          update();
+          if (!fail.length) toast(`Disponibilidades gravadas com sucesso (${plural(done, 'alteração', 'alterações')}).`);
+          else toast(`Gravadas ${done} de ${items.length}. Não foi possível gravar ${fail.length === 1 ? 'o dia' : 'os dias'} ${fail.join(', ')}.` + (why ? `\n${why}` : ''));
+        }
+        document.getElementById('cbsubOk').onclick = submit;
+        document.getElementById('cbsubCancel').onclick = cancelAll;
+        /* mudar de mês com alterações pendentes: não deixa perder as marcações */
+        function syncMonth() {
+          const on = currentMonthIndex !== null;
+          const was = document.body.classList.contains('cbsub-month');
+          document.body.classList.toggle('cbsub-month', on);
+          if (on) mbar.querySelector('b').textContent = document.getElementById('calendarHeader').textContent || MONTHS[currentMonthIndex];
+          if (was && !on && window.applyMonthsCentering) window.applyMonthsCentering();
+        }
+        const pageShow = window.showCalendar;
+        window.showCalendar = async function () {
+          if (P.size && !window.__cbSubmitting) { toast('Tem alterações por submeter. Submeta ou anule antes de mudar de mês.'); return; }
+          const pr = pageShow.apply(this, arguments);
+          syncMonth();
+          try { return await pr; } finally { syncMonth(); }
+        };
+        mbar.onclick = () => {
+          if (currentMonthIndex === null) return;
+          const btn = document.querySelector(`button[data-month="${currentMonthIndex}"]`);
+          if (btn) window.showCalendar(currentMonthIndex, btn);
+        };
+        /* Voltar do telemóvel com alterações pendentes */
+        window.__cbSubPop = function () {
+          subPushed = false;
+          if (!P.size) return;
+          document.getElementById('cbsubDlgTxt').textContent = `Tem ${plural(P.size, 'alteração', 'alterações')} por submeter. O que pretende fazer?`;
+          dlg.classList.add('show');
+        };
+        dlg.onclick = e => {
+          const a = e.target.dataset && e.target.dataset.a;
+          if (!a && e.target !== dlg) return;
+          dlg.classList.remove('show');
+          if (a === 'drop') { P.forEach(it => paintOne(it, false)); P.clear(); document.body.classList.remove('cbsub-has'); try { window.parent.history.back(); } catch (_) {} return; }
+          try { window.parent.__cbSubPush(); subPushed = true; } catch (_) {}
+          if (a === 'ok') submit();
+        };
+      })();
     <\/script>
     <\script>
       /* ===== FERIADOS no calendário (mesma regra da escala do Online: fixos + Páscoa + municipal da corporação) =====
@@ -14746,8 +15746,13 @@
           console.warn('POSIT:', e);                    /* sem POSIT: a lista das ocorrências aparece na mesma */
         }
       }
-      function openPositPopup(item, readOnly) {
+      function openPositPopup(item, readOnly, refresh) {
         const list = POSITS[item.id] || [];
+        /* refrescamento automático (8 s) com o popup aberto: só redesenha se chegou POSIT novo e mantém o que estava a ser visto */
+        const sig = item.id + ':' + list.map(p => p.id).join(',');
+        if (refresh && sig === POSIT_SIG) return;
+        if (!refresh) POSIT_SEL = null;
+        POSIT_SIG = sig;
         document.getElementById('positOcc').textContent = item.occorrence || '-';
         document.getElementById('positLocal').textContent = item.local || '-';
         document.getElementById('positNote').style.display = readOnly ? 'flex' : 'none';
@@ -14762,6 +15767,7 @@
         /* em baixo: o POSIT escolhido por inteiro (ao abrir, o último) */
         const show = i => {
           const q = list[i]; if (!q) { document.getElementById('positLast').innerHTML = ''; return; }
+          POSIT_SEL = q.id;
           box.querySelectorAll('.posit-row').forEach(r => r.classList.toggle('cur', Number(r.dataset.i) === i));
           document.getElementById('positLast').innerHTML = `
             <div class="posit-h"><span class="material-icons">campaign</span>${i === 0 ? 'Último POSIT' : `POSIT das ${hora(q)}`}</div>
@@ -14774,14 +15780,15 @@
             </div>`;
         };
         box.querySelectorAll('.posit-row').forEach(r => r.onclick = () => show(Number(r.dataset.i)));
-        show(0);
+        const keep = POSIT_SEL == null ? -1 : list.findIndex(x => x.id === POSIT_SEL);
+        show(keep >= 0 ? keep : 0);
         const p = list[0];
         if (p) positMarkSeen(p.id);
         POSIT_OPEN = item.id;
         document.getElementById('positPopup').classList.add('active');
       }
       /* POSIT novo (ex.: tocou na notificação): abre sozinho o da ocorrência com o POSIT mais recente ainda não visto neste telemóvel */
-      let POSIT_OPEN = null;
+      let POSIT_OPEN = null, POSIT_SEL = null, POSIT_SIG = '';
       const POSIT_SEEN_KEY = 'cb360_posit_seen';
       function positSeen() { try { return Number(localStorage.getItem(POSIT_SEEN_KEY)) || 0; } catch (_) { return 0; } }
       function positMarkSeen(id) { try { if (Number(id) > positSeen()) localStorage.setItem(POSIT_SEEN_KEY, String(id)); } catch (_) {} }
@@ -14792,7 +15799,7 @@
         const pop = document.getElementById('positPopup');
         if (pop.classList.contains('active')) {                     /* já aberto: atualiza a lista dessa ocorrência */
           const it = ocorrencias.find(o => o.id === POSIT_OPEN);
-          if (it) openPositPopup(it, !canReport(it));
+          if (it) openPositPopup(it, !canReport(it), true);
           return;
         }
         if (document.getElementById('occurrencePopup')?.classList.contains('active')) return;   /* a enviar uma atualização: não interrompe */
@@ -14803,7 +15810,7 @@
           if (it) openPositPopup(it, !canReport(it));
         }
       }
-      function closePositPopup() { document.getElementById('positPopup').classList.remove('active'); POSIT_OPEN = null; }
+      function closePositPopup() { document.getElementById('positPopup').classList.remove('active'); POSIT_OPEN = null; POSIT_SEL = null; POSIT_SIG = ''; }
       document.getElementById('positPopup')?.addEventListener('click', e => { if (e.target.id === 'positPopup') closePositPopup(); });
       /* ========================= TOAST FUCTIONS ========================== */
       function showToast(message, type = 'info', duration = 4000) {
@@ -38925,7 +39932,7 @@
 <script>
 (function(){
   'use strict';
-  window.CB360_BUILD='v23.52 - 2026-12-23 - Contacto/Privacidade/Termos: email e telefone abrem ao tocar';
+  window.CB360_BUILD='v23.53 - 2026-12-24 - Disponibilidades com Submeter; POSIT nao salta; avisos do login no topo';
   console.info('%cCB360 Mobile build '+window.CB360_BUILD,'color:#0f1117;font-weight:bold');
   var DEFAULT='index';
   var PRELUDE="<script>(function(){\n  var P=window.parent;\n  /* navega\u00e7\u00e3o entre p\u00e1ginas -> router do shell */\n  window.__go=function(u){P.__cbGo(u);};\n  window.navegar=window.__go;\n  /* sess\u00e3o: o login sem 'Manter sess\u00e3o iniciada' grava no sessionStorage e as p\u00e1ginas l\u00eaem do localStorage.\n     Para as chaves da sess\u00e3o, localStorage.getItem procura primeiro no sessionStorage (sess\u00e3o atual) e depois no localStorage. */\n  try{var G=Storage.prototype.getItem,L=window.localStorage,S=window.sessionStorage,\n    K={authToken:1,currentCorpOperNr:1,currentCorpNint:1,currentNInt:1,currentUserName:1,currentUserDisplay:1,isMasterUser:1};\n    Storage.prototype.getItem=function(k){\n      if(this===L&&K[k]){var v=G.call(S,k);if(v!==null)return v;}\n      return G.call(this,k);\n    };\n  }catch(_){}\n  /* service worker: s\u00f3 o shell o regista; o register() das p\u00e1ginas devolve o registo do shell (sem erros na consola) */\n  try{if(navigator.serviceWorker&&P.navigator.serviceWorker){\n    navigator.serviceWorker.register=function(){return P.navigator.serviceWorker.ready;};\n  }}catch(_){}\n  /* APIs do CB360 que exigem sess\u00e3o: junta o token do utilizador ao pedido (sem mexer nas p\u00e1ginas) */\n  try{var F0=window.fetch,AUTH_API=/^https:\\/\\/(cb-360-app\\.vercel\\.app\\/api\\/sendPush|cb360-online\\.vercel\\.app\\/api\\/(send_email))/;\n    window.fetch=function(input,init){\n      try{var url=typeof input==='string'?input:((input&&input.url)||'');\n        if(AUTH_API.test(url)){var tk=localStorage.getItem('authToken');\n          if(tk){init=Object.assign({},init);var h=new Headers(init.headers||{});\n            if(!h.has('Authorization'))h.set('Authorization','Bearer '+tk);init.headers=h;}}\n      }catch(_){}\n      return F0.call(this,input,init);\n    };\n  }catch(_){}\n  /* srcdoc n\u00e3o aceita pushState com URL: mant\u00e9m a entrada de hist\u00f3rico, ignora o URL */\n  ['pushState','replaceState'].forEach(function(m){\n    var o=history[m];\n    history[m]=function(s,t,u){try{return o.call(this,s,t,u);}catch(e){return o.call(this,s,t);}};\n  });\n  /* <a href=\"Pagina.html\"> */\n  document.addEventListener('click',function(e){\n    var a=e.target&&e.target.closest&&e.target.closest('a[href]');\n    if(!a||a.target||a.hasAttribute('download'))return;\n    var h=a.getAttribute('href');\n    if(/^\\.?\\/?[A-Za-z0-9_]+\\.html([?#]|$)/.test(h)){e.preventDefault();window.__go(h);}\n  },true);\n  /* safe-area: valores medidos no shell (o env() dentro de iframes nem sempre \u00e9 fi\u00e1vel) */\n  try{var s=P.__cbSafe&&P.__cbSafe(),r=document.documentElement;\n    if(s&&!(window.frameElement&&window.frameElement.classList.contains('nocover')))['top','right','bottom','left'].forEach(function(k){if(s[k]>0)r.style.setProperty('--sai-'+k,s[k]+'px');});\n  }catch(_){}\n})();<\/script>";
@@ -39012,8 +40019,10 @@
     if(/sucesso|enviad|guardad|gravad|registad|aprovad|eliminad|removid|apagad|atualizad|marcad|conclu|aceite|confirmad|criad|adicionad|copiad/i.test(m)) return 'success';
     return 'info';
   }
-  var toastEl=null, toastTm=null;
-  window.__cbToast=function(msg,type,ms){
+  var toastEl=null, toastTm=null, toastTop=false;
+  /* pos 'top': aviso no topo (ecrã de login, para não tapar o formulário); por omissão ao centro */
+  function toastTf(s){ return toastTop?'translate(-50%,0) scale('+s+')':'translate(-50%,-50%) scale('+s+')'; }
+  window.__cbToast=function(msg,type,ms,pos){
     var m=String(msg==null?'':msg).replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').trim();
     if(!m) return;
     var ty=TOAST_COL[type]?type:toastType(m);
@@ -39028,10 +40037,13 @@
       toastEl.addEventListener('click',function(){hideToast();});
       document.body.appendChild(toastEl);
     }
+    toastTop=(pos==='top');
+    toastEl.style.top=toastTop?'calc(env(safe-area-inset-top,0px) + 24px)':'50%';
+    if(toastEl.style.opacity!=='1') toastEl.style.transform=toastTf(.96);
     toastEl.textContent=m;
     toastEl.style.borderLeft='4px solid '+TOAST_COL[ty];
     toastEl.hidden=false;
-    requestAnimationFrame(function(){toastEl.style.opacity='1';toastEl.style.transform='translate(-50%,-50%) scale(1)';});
+    requestAnimationFrame(function(){toastEl.style.opacity='1';toastEl.style.transform=toastTf(1);});
     clearTimeout(toastTm);
     var dur=Number(ms)>0?Number(ms):Math.max(2600,Math.min(6000,1600+m.length*35));
     toastTm=setTimeout(hideToast,dur);
@@ -39039,7 +40051,7 @@
   function hideToast(){
     if(!toastEl) return;
     clearTimeout(toastTm);
-    toastEl.style.opacity='0';toastEl.style.transform='translate(-50%,-50%) scale(.96)';
+    toastEl.style.opacity='0';toastEl.style.transform=toastTf(.96);
     setTimeout(function(){ if(toastEl&&toastEl.style.opacity==='0') toastEl.hidden=true; },200);
   }
   function shellToast(msg){ window.__cbToast(msg,'error'); }
